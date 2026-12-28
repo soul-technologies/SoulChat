@@ -1,0 +1,293 @@
+package com.soultechnologies.soulchat.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.soultechnologies.soulchat.Hub
+import com.soultechnologies.soulchat.R
+import com.soultechnologies.soulchat.data.Message
+import com.soultechnologies.soulchat.util.Player
+import com.soultechnologies.soulchat.util.VoiceRecorder
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val messages = remember(rev) { Hub.messages(peer) }
+    val typing by Hub.typingPeers.collectAsState()
+    val online by Hub.online.collectAsState()
+    var text by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<Message?>(null) }
+    var recording by remember { mutableStateOf(false) }
+    var recStart by remember { mutableStateOf(0L) }
+    val recorder = remember { VoiceRecorder(ctx) }
+
+    LaunchedEffect(messages.size, peer) {
+        val unread = messages.filter { it.dir == Message.IN && it.state < Message.READ }.map { it.mid }
+        if (unread.isNotEmpty()) Hub.sendReceipts(peer, unread, true)
+    }
+
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) Hub.sendPhoto(peer, uri)
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            recording = recorder.start()
+            recStart = System.currentTimeMillis()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
+                },
+                title = {
+                    Column {
+                        Text(Hub.contactName(peer), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when {
+                                typing.contains(peer) -> stringResource(R.string.typing)
+                                online.contains(peer) -> stringResource(R.string.online)
+                                else -> stringResource(R.string.offline)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
+        },
+        bottomBar = {
+            Column {
+                if (replyTo != null) {
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.reply), style = MaterialTheme.typography.labelSmall)
+                            Text(replyTo!!.body.ifEmpty { stringResource(R.string.photo) }, maxLines = 1)
+                        }
+                        IconButton(onClick = { replyTo = null }) { Icon(Icons.Default.Close, contentDescription = null) }
+                    }
+                }
+                if (recording) {
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(stringResource(R.string.recording), Modifier.weight(1f))
+                        TextButton(onClick = {
+                            val res = recorder.stop()
+                            recording = false
+                            if (res != null) Hub.sendVoice(peer, res.first, res.second)
+                        }) { Text(stringResource(R.string.send)) }
+                        TextButton(onClick = { recorder.cancel(); recording = false }) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { pickPhoto.launch("image/*") }) {
+                        Text("🖼", style = MaterialTheme.typography.titleLarge)
+                    }
+                    IconButton(onClick = {
+                        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO)
+                            == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            recording = recorder.start()
+                            recStart = System.currentTimeMillis()
+                        } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }) { Text("🎤", style = MaterialTheme.typography.titleLarge) }
+
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = {
+                            text = it
+                            if (it.isNotEmpty()) Hub.sendTyping(peer)
+                        },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text(stringResource(R.string.message_hint)) },
+                        maxLines = 4,
+                        shape = RoundedCornerShape(24.dp)
+                    )
+                    IconButton(
+                        onClick = {
+                            if (text.isNotBlank()) {
+                                Hub.sendText(peer, text, replyTo?.mid)
+                                text = ""
+                                replyTo = null
+                            }
+                        }
+                    ) { Icon(Icons.Default.Send, contentDescription = stringResource(R.string.send)) }
+                }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { pad ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(pad),
+            reverseLayout = true,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(messages.reversed(), key = { it.mid }) { m ->
+                Bubble(
+                    m = m,
+                    peer = peer,
+                    onReply = { replyTo = it },
+                    onDeleteForAll = { Hub.deleteForBoth(peer, listOf(it.mid)) },
+                    onDeleteLocal = { Hub.deleteLocal(it.mid) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onDeleteForAll: (Message) -> Unit, onDeleteLocal: (Message) -> Unit) {
+    val mine = m.dir == Message.OUT
+    var menu by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+    ) {
+        Box {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.widthIn(max = 300.dp)
+                    .combinedClickable(onClick = {}, onLongClick = { menu = true })
+            ) {
+                Column(Modifier.padding(10.dp)) {
+                    if (m.deleted) {
+                        Text(
+                            stringResource(R.string.deleted_message),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else when (m.kind) {
+                        "image" -> {
+                            val bmp = remember(m.mid) {
+                                Hub.readMedia(m)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                            }
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = null,
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).size(220.dp)
+                                )
+                            } else Text(stringResource(R.string.photo))
+                        }
+                        "voice" -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                Hub.readMedia(m)?.let { Player.play(it, ctx) }
+                            }) { Text("▶") }
+                            Text("${m.media?.dur ?: 0}″")
+                        }
+                        else -> Text(m.body, style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Text(
+                            android.text.format.DateFormat.format("HH:mm", m.ts).toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (mine) {
+                            Spacer(Modifier.size(4.dp))
+                            Text(
+                                when (m.state) {
+                                    Message.PENDING -> "⏳"
+                                    Message.SENT -> "✓"
+                                    Message.DELIVERED -> "✓✓"
+                                    else -> "✓✓"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (m.state == Message.READ) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.reply)) }, onClick = { menu = false; onReply(m) })
+                if (m.kind == "text" && !m.deleted) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = {
+                        menu = false
+                        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("soulchat", m.body))
+                    })
+                }
+                DropdownMenuItem(text = { Text(stringResource(R.string.delete_for_all)) }, onClick = {
+                    menu = false; onDeleteForAll(m)
+                })
+                DropdownMenuItem(text = { Text(stringResource(R.string.delete_local)) }, onClick = {
+                    menu = false; onDeleteLocal(m)
+                })
+            }
+        }
+    }
+}

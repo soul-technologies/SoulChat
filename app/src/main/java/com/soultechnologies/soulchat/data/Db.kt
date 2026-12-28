@@ -1,0 +1,146 @@
+package com.soultechnologies.soulchat.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import com.soultechnologies.soulchat.core.LocalCipher
+import org.json.JSONObject
+
+/** Local store. Message text and media metadata are sealed with the phone's keystore key before they land here. */
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT)")
+        db.execSQL(
+            "CREATE TABLE messages(mid TEXT PRIMARY KEY, peer TEXT NOT NULL, dir INTEGER NOT NULL, " +
+                "kind TEXT NOT NULL, body TEXT, media TEXT, ts INTEGER NOT NULL, state INTEGER NOT NULL, " +
+                "reply TEXT, deleted INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execSQL("CREATE INDEX idx_messages_peer ON messages(peer, ts)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+
+    // ---- contacts ----
+    fun upsertContact(id: String, name: String, x: String?) {
+        val cv = ContentValues().apply {
+            put("id", id)
+            put("name", name)
+            put("added_at", System.currentTimeMillis())
+            if (x != null) put("x", x)
+        }
+        writableDatabase.insertWithOnConflict("contacts", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun contactX(id: String): String? = readableDatabase.rawQuery(
+        "SELECT x FROM contacts WHERE id = ?", arrayOf(id)
+    ).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    fun setContactX(id: String, x: String) {
+        writableDatabase.execSQL("UPDATE contacts SET x = ? WHERE id = ?", arrayOf(x, id))
+    }
+
+    fun allContactsX(): Map<String, String> {
+        val out = HashMap<String, String>()
+        readableDatabase.rawQuery("SELECT id, x FROM contacts WHERE x IS NOT NULL", null).use { c ->
+            while (c.moveToNext()) out[c.getString(0)] = c.getString(1)
+        }
+        return out
+    }
+
+    fun contact(id: String): Contact? = readableDatabase.rawQuery(
+        "SELECT id, name, added_at FROM contacts WHERE id = ?", arrayOf(id)
+    ).use { if (it.moveToFirst()) Contact(it.getString(0), it.getString(1), it.getLong(2)) else null }
+
+    fun contacts(): List<Contact> {
+        val out = ArrayList<Contact>()
+        readableDatabase.rawQuery("SELECT id, name, added_at FROM contacts ORDER BY added_at DESC", null).use { c ->
+            while (c.moveToNext()) out.add(Contact(c.getString(0), c.getString(1), c.getLong(2)))
+        }
+        return out.map { ct ->
+            val last = lastMessage(ct.id)
+            ct.copy(
+                lastText = last?.body ?: "",
+                lastTs = last?.ts ?: 0,
+                lastKind = last?.kind ?: "text"
+            )
+        }.sortedByDescending { it.lastTs }
+    }
+
+    // ---- messages ----
+    fun insert(m: Message) {
+        val cv = ContentValues().apply {
+            put("mid", m.mid)
+            put("peer", m.peer)
+            put("dir", m.dir)
+            put("kind", m.kind)
+            put("body", if (m.body.isEmpty()) "" else LocalCipher.encryptString(m.body))
+            put("media", m.media?.let { LocalCipher.encryptString(mediaJson(it)) })
+            put("ts", m.ts)
+            put("state", m.state)
+            put("reply", m.reply)
+            put("deleted", if (m.deleted) 1 else 0)
+        }
+        writableDatabase.insertWithOnConflict("messages", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun setState(mid: String, state: Int) {
+        writableDatabase.execSQL("UPDATE messages SET state = ? WHERE mid = ? AND state < ?", arrayOf(state, mid, state))
+    }
+
+    fun markDeleted(mid: String) {
+        writableDatabase.execSQL("UPDATE messages SET deleted = 1, body = '', media = NULL WHERE mid = ?", arrayOf(mid))
+    }
+
+    fun deleteLocal(mid: String) {
+        writableDatabase.delete("messages", "mid = ?", arrayOf(mid))
+    }
+
+    fun pending(): List<Message> = query("dir = 1 AND state = 0", emptyArray())
+
+    fun message(mid: String): Message? = query("mid = ?", arrayOf(mid)).firstOrNull()
+
+    fun messages(peer: String): List<Message> = query("peer = ?", arrayOf(peer)).sortedBy { it.ts }
+
+    fun lastMessage(peer: String): Message? = query("peer = ?", arrayOf(peer)).maxByOrNull { it.ts }
+
+    private fun query(where: String, args: Array<String>): List<Message> {
+        val out = ArrayList<Message>()
+        readableDatabase.rawQuery(
+            "SELECT mid, peer, dir, kind, body, media, ts, state, reply, deleted FROM messages WHERE $where ORDER BY ts",
+            args
+        ).use { c ->
+            while (c.moveToNext()) {
+                val body = c.getString(4)?.takeIf { it.isNotEmpty() }?.let { LocalCipher.decryptString(it) } ?: ""
+                val mediaRaw = c.getString(5)?.takeIf { it.isNotEmpty() }?.let { LocalCipher.decryptString(it) }
+                out.add(
+                    Message(
+                        mid = c.getString(0),
+                        peer = c.getString(1),
+                        dir = c.getInt(2),
+                        kind = c.getString(3),
+                        body = body,
+                        media = mediaRaw?.let { mediaFromJson(it) },
+                        ts = c.getLong(6),
+                        state = c.getInt(7),
+                        reply = c.getString(8),
+                        deleted = c.getInt(9) == 1
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    private fun mediaJson(m: MediaMeta): String = JSONObject().apply {
+        put("p", m.path); put("m", m.mime); put("d", m.dur); put("s", m.size)
+    }.toString()
+
+    private fun mediaFromJson(s: String): MediaMeta? = try {
+        val o = JSONObject(s)
+        MediaMeta(o.getString("p"), o.getString("m"), o.optInt("d"), o.optLong("s"))
+    } catch (e: Exception) {
+        null
+    }
+}

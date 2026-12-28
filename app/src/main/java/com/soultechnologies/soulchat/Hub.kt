@@ -1,0 +1,471 @@
+package com.soultechnologies.soulchat
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import com.soultechnologies.soulchat.core.Bip39
+import com.soultechnologies.soulchat.core.Crypto
+import com.soultechnologies.soulchat.core.Identity
+import com.soultechnologies.soulchat.core.LocalCipher
+import com.soultechnologies.soulchat.data.Contact
+import com.soultechnologies.soulchat.data.Db
+import com.soultechnologies.soulchat.data.MediaMeta
+import com.soultechnologies.soulchat.data.Message
+import com.soultechnologies.soulchat.data.Prefs
+import com.soultechnologies.soulchat.net.Envelope
+import com.soultechnologies.soulchat.net.Notify
+import com.soultechnologies.soulchat.net.RelayClient
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * The whole app in one place: identity, store, socket and the rules for a message.
+ * Everything the relay carries is sealed here before it leaves, and opened only here.
+ */
+object Hub {
+
+    private const val CHUNK = 90_000
+    private const val MAX_MEDIA = 12 * 1024 * 1024
+
+    lateinit var app: Context
+        private set
+    lateinit var prefs: Prefs
+        private set
+    lateinit var db: Db
+        private set
+
+    var identity: Identity? = null
+        private set
+
+    val rev = MutableStateFlow(0L)
+    val conn = MutableStateFlow(RelayClient.State.OFFLINE)
+    val online = MutableStateFlow<Set<String>>(emptySet())
+    val typingPeers = MutableStateFlow<Set<String>>(emptySet())
+    val foreground = AtomicBoolean(false)
+
+    private val io = Executors.newSingleThreadExecutor()
+    private var relay: RelayClient? = null
+    private val peerX = HashMap<String, ByteArray>()
+    private val incoming = HashMap<String, MutableMap<Int, ByteArray>>()
+    private val typingTimers = HashMap<String, Runnable>()
+    private var lastTypingSent = 0L
+
+    fun init(ctx: Context) {
+        app = ctx.applicationContext
+        prefs = Prefs(app)
+        db = Db(app)
+        Bip39.load(app)
+        identity = prefs.identity()
+        identity?.let {
+            db.allContactsX().forEach { (id, x) -> runCatching { peerX[id] = Crypto.unb64(x) } }
+        }
+    }
+
+    val hasAccount: Boolean get() = identity != null
+
+    // ---------- account ----------
+
+    fun createAccount(name: String): List<String> {
+        val words = Bip39.newMnemonic()
+        identity = Identity(words)
+        prefs.saveIdentity(identity!!)
+        prefs.name = name
+        bump()
+        return words
+    }
+
+    fun restoreAccount(words: List<String>, name: String): Boolean {
+        if (!Bip39.isValid(words)) return false
+        identity = Identity(words)
+        prefs.saveIdentity(identity!!)
+        if (name.isNotEmpty()) prefs.name = name
+        bump()
+        return true
+    }
+
+    fun mnemonic(): List<String> = identity?.mnemonic ?: emptyList()
+
+    fun myId(): String = identity?.id ?: ""
+
+    fun myX(): ByteArray = identity?.xPub ?: ByteArray(0)
+
+    fun inviteLink(): String {
+        val me = identity ?: return ""
+        val name = java.net.URLEncoder.encode(prefs.name, "UTF-8")
+        return "soulchat://add?id=${me.id}&x=${Crypto.b64(me.xPub)}&n=$name"
+    }
+
+    fun addContactFromLink(link: String): Boolean {
+        val parsed = parseInvite(link) ?: return false
+        val (id, x, name) = parsed
+        if (!Identity.isValidId(id)) return false
+        if (id == myId()) return false
+        db.upsertContact(id, name.ifBlank { id.take(8) }, Crypto.b64(x))
+        peerX[id] = x
+        bump()
+        return true
+    }
+
+    fun parseInvite(link: String): Triple<String, ByteArray, String>? {
+        return try {
+            val trimmed = link.trim()
+            val q = trimmed.substringAfter("?", trimmed)
+            val params = HashMap<String, String>()
+            for (part in q.split("&")) {
+                val k = part.substringBefore("=", "")
+                val v = part.substringAfter("=", "")
+                if (k.isNotEmpty()) params[k] = java.net.URLDecoder.decode(v, "UTF-8")
+            }
+            val id = params["id"] ?: return null
+            val x = Crypto.unb64(params["x"] ?: return null)
+            if (x.size != 32) return null
+            Triple(id, x, params["n"] ?: "")
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // ---------- socket ----------
+
+    fun startRelay() {
+        if (identity == null) return
+        if (relay != null) return
+        val r = RelayClient(prefs.relayUrl, identity!!, object : RelayClient.Listener {
+            override fun onState(state: RelayClient.State) {
+                conn.value = state
+                if (state == RelayClient.State.ONLINE) flushPending()
+            }
+
+            override fun onEnvelope(fromId: String, env: JSONObject) {
+                io.execute { handleEnvelope(fromId, env) }
+            }
+
+            override fun onPresence(peerId: String, onlineNow: Boolean) {
+                online.value = if (onlineNow) online.value + peerId else online.value - peerId
+            }
+
+            override fun onOnlinePeers(ids: List<String>) {
+                online.value = ids.toSet()
+            }
+
+            override fun onSent(envId: String) {}
+        })
+        relay = r
+        r.start()
+    }
+
+    fun stopRelay() {
+        relay?.stop()
+        relay = null
+        conn.value = RelayClient.State.OFFLINE
+    }
+
+    fun setRelayUrl(url: String) {
+        prefs.relayUrl = url
+        stopRelay()
+        startRelay()
+    }
+
+    // ---------- sending ----------
+
+    private fun sendEnvelope(peer: String, payload: JSONObject): Boolean {
+        val me = identity ?: return false
+        val x = peerX[peer] ?: return false
+        val env = Envelope.seal(me, peer, x, payload)
+        return relay?.sendEnvelope(peer, env) ?: false
+    }
+
+    fun sendText(peer: String, text: String, reply: String? = null) {
+        val body = text.trim()
+        if (body.isEmpty()) return
+        val mid = Crypto.b64(Crypto.random(12))
+        val m = Message(mid, peer, Message.OUT, "text", body, null, System.currentTimeMillis(), Message.PENDING, reply)
+        db.insert(m)
+        bump()
+        io.execute {
+            val ok = sendEnvelope(peer, JSONObject().apply {
+                put("k", "text")
+                put("mid", mid)
+                put("b", body)
+                if (reply != null) put("r", reply)
+            })
+            db.setState(mid, if (ok) Message.SENT else Message.PENDING)
+            bump()
+        }
+    }
+
+    fun sendPhoto(peer: String, uri: Uri) {
+        io.execute {
+            val bytes = compressImage(uri) ?: return@execute
+            sendMedia(peer, bytes, "image", "image/jpeg", 0)
+        }
+    }
+
+    fun sendVoice(peer: String, file: File, durationSec: Int) {
+        io.execute {
+            val bytes = file.readBytes()
+            sendMedia(peer, bytes, "voice", "audio/mp4", durationSec)
+            file.delete()
+        }
+    }
+
+    private fun sendMedia(peer: String, bytes: ByteArray, kind: String, mime: String, dur: Int) {
+        if (bytes.isEmpty() || bytes.size > MAX_MEDIA) return
+        val mid = Crypto.b64(Crypto.random(12))
+        val path = mediaPath(mid)
+        runCatching { path.writeBytes(LocalCipher.encrypt(bytes)) }
+        val meta = MediaMeta(path.absolutePath, mime, dur, bytes.size.toLong())
+        db.insert(Message(mid, peer, Message.OUT, kind, "", meta, System.currentTimeMillis(), Message.PENDING, null))
+        bump()
+
+        val total = (bytes.size + CHUNK - 1) / CHUNK
+        val okMeta = sendEnvelope(peer, JSONObject().apply {
+            put("k", "media")
+            put("mid", mid)
+            put("kind", kind)
+            put("mime", mime)
+            put("dur", dur)
+            put("n", total)
+            put("ts", System.currentTimeMillis())
+        })
+        var ok = okMeta
+        for (i in 0 until total) {
+            val part = bytes.copyOfRange(i * CHUNK, minOf(bytes.size, (i + 1) * CHUNK))
+            val sent = sendEnvelope(peer, JSONObject().apply {
+                put("k", "chunk")
+                put("mid", mid)
+                put("i", i)
+                put("n", total)
+                put("d", Crypto.b64(part))
+            })
+            if (!sent) ok = false
+        }
+        db.setState(mid, if (ok) Message.SENT else Message.PENDING)
+        bump()
+    }
+
+    private fun flushPending() {
+        io.execute {
+            for (m in db.pending()) {
+                when (m.kind) {
+                    "text" -> {
+                        val ok = sendEnvelope(m.peer, JSONObject().apply {
+                            put("k", "text"); put("mid", m.mid); put("b", m.body)
+                            if (m.reply != null) put("r", m.reply)
+                        })
+                        if (ok) db.setState(m.mid, Message.SENT)
+                    }
+                    else -> {
+                        val file = m.media?.path?.let { File(it) }
+                        if (file != null && file.exists()) {
+                            val bytes = LocalCipher.decrypt(file.readBytes()) ?: continue
+                            val total = (bytes.size + CHUNK - 1) / CHUNK
+                            sendEnvelope(m.peer, JSONObject().apply {
+                                put("k", "media"); put("mid", m.mid); put("kind", m.kind)
+                                put("mime", m.media?.mime ?: ""); put("dur", m.media?.dur ?: 0)
+                                put("n", total); put("ts", m.ts)
+                            })
+                            var all = true
+                            for (i in 0 until total) {
+                                val part = bytes.copyOfRange(i * CHUNK, minOf(bytes.size, (i + 1) * CHUNK))
+                                all = all && sendEnvelope(m.peer, JSONObject().apply {
+                                    put("k", "chunk"); put("mid", m.mid); put("i", i); put("n", total)
+                                    put("d", Crypto.b64(part))
+                                })
+                            }
+                            if (all) db.setState(m.mid, Message.SENT)
+                        }
+                    }
+                }
+            }
+            bump()
+        }
+    }
+
+    fun sendTyping(peer: String) {
+        if (!prefs.typingOn) return
+        val now = System.currentTimeMillis()
+        if (now - lastTypingSent < 2500) return
+        lastTypingSent = now
+        io.execute { sendEnvelope(peer, JSONObject().put("k", "typing")) }
+    }
+
+    fun sendReceipts(peer: String, ids: List<String>, read: Boolean) {
+        if (ids.isEmpty()) return
+        io.execute {
+            sendEnvelope(peer, JSONObject().apply {
+                put("k", if (read) "read" else "delivered")
+                put("ids", org.json.JSONArray(ids))
+            })
+        }
+    }
+
+    fun deleteForBoth(peer: String, mids: List<String>) {
+        mids.forEach { db.markDeleted(it) }
+        bump()
+        io.execute {
+            sendEnvelope(peer, JSONObject().apply {
+                put("k", "delete")
+                put("ids", org.json.JSONArray(mids))
+            })
+        }
+    }
+
+    fun deleteLocal(mid: String) {
+        db.deleteLocal(mid)
+        bump()
+    }
+
+    // ---------- receiving ----------
+
+    private fun handleEnvelope(fromId: String, env: JSONObject) {
+        val me = identity ?: return
+        val payload = Envelope.open(me, fromId, env) ?: return
+
+        // a contact's X key can be refreshed only by an envelope they signed
+        runCatching {
+            val x = Crypto.unb64(env.getString("x"))
+            if (x.size == 32 && !(peerX[fromId]?.contentEquals(x) ?: false)) {
+                peerX[fromId] = x
+                db.setContactX(fromId, Crypto.b64(x))
+            }
+        }
+        if (db.contact(fromId) == null) return   // only people we added can reach us
+
+        when (payload.optString("k")) {
+            "text" -> {
+                val mid = payload.getString("mid")
+                if (db.message(mid) == null) {
+                    db.insert(
+                        Message(
+                            mid, fromId, Message.IN, "text", payload.optString("b"), null,
+                            payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED,
+                            payload.optString("r").takeIf { it.isNotEmpty() }
+                        )
+                    )
+                    bump()
+                    notifyIncoming(fromId, payload.optString("b"))
+                }
+                sendReceipts(fromId, listOf(mid), false)
+            }
+            "media" -> {
+                incoming[payload.getString("mid")] = HashMap()
+                val mid = payload.getString("mid")
+                if (db.message(mid) == null) {
+                    db.insert(
+                        Message(
+                            mid, fromId, Message.IN, payload.optString("kind"), "",
+                            MediaMeta("", payload.optString("mime"), payload.optInt("dur"), 0),
+                            payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED, null
+                        )
+                    )
+                    bump()
+                }
+            }
+            "chunk" -> {
+                val mid = payload.getString("mid")
+                val i = payload.getInt("i")
+                val n = payload.getInt("n")
+                val data = Crypto.unb64(payload.getString("d"))
+                val parts = incoming.getOrPut(mid) { HashMap() }
+                parts[i] = data
+                if (parts.size == n) {
+                    incoming.remove(mid)
+                    val all = java.io.ByteArrayOutputStream()
+                    for (k in 0 until n) all.write(parts[k] ?: ByteArray(0))
+                    val bytes = all.toByteArray()
+                    val path = mediaPath(mid)
+                    runCatching { path.writeBytes(LocalCipher.encrypt(bytes)) }
+                    val existing = db.message(mid)
+                    val meta = MediaMeta(path.absolutePath, existing?.media?.mime ?: "", existing?.media?.dur ?: 0, bytes.size.toLong())
+                    db.insert(
+                        Message(
+                            mid, fromId, Message.IN, existing?.kind ?: "image", "",
+                            meta, existing?.ts ?: System.currentTimeMillis(), Message.DELIVERED, null
+                        )
+                    )
+                    bump()
+                    notifyIncoming(fromId, if ((existing?.kind ?: "image") == "image") "📷" else "🎤")
+                    sendReceipts(fromId, listOf(mid), false)
+                }
+            }
+            "delivered" -> {
+                val arr = payload.optJSONArray("ids") ?: return
+                for (i in 0 until arr.length()) db.setState(arr.getString(i), Message.DELIVERED)
+                bump()
+            }
+            "read" -> {
+                val arr = payload.optJSONArray("ids") ?: return
+                for (i in 0 until arr.length()) db.setState(arr.getString(i), Message.READ)
+                bump()
+            }
+            "typing" -> {
+                if (!prefs.typingOn) return
+                typingPeers.value = typingPeers.value + fromId
+                typingTimers.remove(fromId)?.let { android.os.Handler(android.os.Looper.getMainLooper()).removeCallbacks(it) }
+                val r = Runnable { typingPeers.value = typingPeers.value - fromId }
+                typingTimers[fromId] = r
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(r, 4000)
+            }
+            "delete" -> {
+                val arr = payload.optJSONArray("ids") ?: return
+                for (i in 0 until arr.length()) db.markDeleted(arr.getString(i))
+                bump()
+            }
+        }
+    }
+
+    private fun notifyIncoming(fromId: String, text: String) {
+        if (foreground.get()) return
+        val name = db.contact(fromId)?.name ?: return
+        Notify.message(app, fromId, name, text)
+    }
+
+    // ---------- helpers ----------
+
+    fun mediaPath(mid: String): File {
+        val dir = File(app.filesDir, "media")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "$mid.enc")
+    }
+
+    fun readMedia(m: Message): ByteArray? {
+        val path = m.media?.path ?: return null
+        val f = File(path)
+        if (!f.exists()) return null
+        return LocalCipher.decrypt(f.readBytes())
+    }
+
+    private fun compressImage(uri: Uri): ByteArray? {
+        return try {
+        val input = app.contentResolver.openInputStream(uri) ?: return null
+        val raw = input.readBytes()
+        input.close()
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
+        var scale = 1
+        while (opts.outWidth / scale > 1600 || opts.outHeight / scale > 1600) scale *= 2
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = scale }
+        val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size, decodeOpts) ?: return raw
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
+        out.toByteArray()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun contacts(): List<Contact> = db.contacts()
+
+    fun messages(peer: String): List<Message> = db.messages(peer)
+
+    fun contactName(id: String): String = db.contact(id)?.name ?: id.take(8)
+
+    fun bump() {
+        rev.value = rev.value + 1
+    }
+}
