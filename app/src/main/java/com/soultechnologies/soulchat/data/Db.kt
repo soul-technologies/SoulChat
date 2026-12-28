@@ -41,6 +41,16 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 1) {
         writableDatabase.execSQL("UPDATE contacts SET x = ? WHERE id = ?", arrayOf(x, id))
     }
 
+    fun contactsFull(): List<Triple<String, String, String?>> {
+        val out = ArrayList<Triple<String, String, String?>>()
+        readableDatabase.rawQuery("SELECT id, name, x FROM contacts", null).use { c ->
+            while (c.moveToNext()) out.add(Triple(c.getString(0), c.getString(1), c.getString(2)))
+        }
+        return out
+    }
+
+    fun allMessages(): List<Message> = query("1 = 1", emptyArray())
+
     fun allContactsX(): Map<String, String> {
         val out = HashMap<String, String>()
         readableDatabase.rawQuery("SELECT id, x FROM contacts WHERE x IS NOT NULL", null).use { c ->

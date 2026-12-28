@@ -63,4 +63,11 @@
     <string name="words_wrong">الكلمات مش مظبوطة</string>
     <string name="peer_gone">الصاحب ده مش موجود</string>
     <string name="you">إنت</string>
+    <string name="backup_title">نسخة احتياطية</string>
+    <string name="backup_save">احفظ نسخة مشفّرة</string>
+    <string name="backup_restore">استرجع من ملف</string>
+    <string name="backup_note">الملف بيتشفّر بكلمات الاسترداد بتاعتك، فتقدر تحفظه في مكان تختاره إنت، على التليفون أو على Drive. محدش يقدر يفتحه غيرك.</string>
+    <string name="backup_done">النسخة اتحفظت</string>
+    <string name="backup_restored">تم الاسترجاع: %1$d رسالة</string>
+    <string name="backup_failed">مش قادر يقرا الملف ده</string>
 </resources>

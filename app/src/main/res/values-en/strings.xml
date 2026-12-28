@@ -63,4 +63,11 @@
     <string name="words_wrong">Those words do not match</string>
     <string name="peer_gone">That friend is gone</string>
     <string name="you">You</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_save">Save an encrypted backup</string>
+    <string name="backup_restore">Restore from a file</string>
+    <string name="backup_note">The file is encrypted with your recovery words, so you can keep it wherever you choose, on the phone or on Drive. Nobody else can open it.</string>
+    <string name="backup_done">Backup saved</string>
+    <string name="backup_restored">Restored %1$d messages</string>
+    <string name="backup_failed">That file cannot be opened</string>
 </resources>

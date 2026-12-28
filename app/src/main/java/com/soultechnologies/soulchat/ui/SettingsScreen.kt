@@ -24,6 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.soultechnologies.soulchat.BuildConfig
 import com.soultechnologies.soulchat.Hub
 import com.soultechnologies.soulchat.R
+import com.soultechnologies.soulchat.util.Backup
 import com.soultechnologies.soulchat.util.Updater
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +51,37 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
     var receipts by remember { mutableStateOf(Hub.prefs.receiptsOn) }
     var relay by remember { mutableStateOf(Hub.prefs.relayUrl) }
     var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) {
+            busy = true
+            Thread {
+                val ok = runCatching {
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(Backup.export(ctx)) }
+                }.isSuccess
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    busy = false
+                    status = if (ok) ctx.getString(R.string.backup_done) else ctx.getString(R.string.backup_failed)
+                }
+            }.start()
+        }
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            Thread {
+                val n = runCatching {
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                    Backup.restore(ctx, bytes)
+                }.getOrDefault(-1)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    busy = false
+                    status = if (n >= 0) ctx.getString(R.string.backup_restored, n) else ctx.getString(R.string.backup_failed)
+                }
+            }.start()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -88,6 +122,28 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
                 status = ctx.getString(R.string.update_checking)
                 Updater.check(ctx) { status = it }
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.check_updates)) }
+
+            HorizontalDivider()
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.backup_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { saveBackup.launch("soulchat-backup.scb") },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.backup_save)) }
+            Spacer(Modifier.height(6.dp))
+            androidx.compose.material3.OutlinedButton(
+                onClick = { openBackup.launch(arrayOf("*/*")) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.backup_restore)) }
 
             if (BuildConfig.OWNER) {
                 Spacer(Modifier.height(8.dp))
