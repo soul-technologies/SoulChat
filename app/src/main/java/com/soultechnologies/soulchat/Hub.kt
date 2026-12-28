@@ -13,7 +13,7 @@ import com.soultechnologies.soulchat.data.Db
 import com.soultechnologies.soulchat.data.MediaMeta
 import com.soultechnologies.soulchat.data.Message
 import com.soultechnologies.soulchat.data.Prefs
-import com.soultechnologies.soulchat.net.Envelope
+import com.soultechnologies.soulchat.net.Signal
 import com.soultechnologies.soulchat.net.Notify
 import com.soultechnologies.soulchat.net.RelayClient
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +50,7 @@ object Hub {
     private val io = Executors.newSingleThreadExecutor()
     private var relay: RelayClient? = null
     private val peerX = HashMap<String, ByteArray>()
+    private val waiting = HashMap<String, MutableList<JSONObject>>()
     private val incoming = HashMap<String, MutableMap<Int, ByteArray>>()
     private val typingTimers = HashMap<String, Runnable>()
     private var lastTypingSent = 0L
@@ -60,6 +61,7 @@ object Hub {
         db = Db(app)
         Bip39.load(app)
         identity = prefs.identity()
+        if (identity != null) runCatching { Signal.init(app) }
         identity?.let {
             db.allContactsX().forEach { (id, x) -> runCatching { peerX[id] = Crypto.unb64(x) } }
         }
@@ -137,7 +139,10 @@ object Hub {
         val r = RelayClient(prefs.relayUrl, identity!!, object : RelayClient.Listener {
             override fun onState(state: RelayClient.State) {
                 conn.value = state
-                if (state == RelayClient.State.ONLINE) flushPending()
+                if (state == RelayClient.State.ONLINE) {
+                    publishKeys()
+                    flushPending()
+                }
             }
 
             override fun onEnvelope(fromId: String, env: JSONObject) {
@@ -153,6 +158,19 @@ object Hub {
             }
 
             override fun onSent(envId: String) {}
+
+            override fun onKeys(peer: String, bundle: JSONObject) {
+                io.execute {
+                    if (Signal.processBundle(peer, bundle)) {
+                        flushWaiting(peer)
+                        flushPending()
+                    }
+                }
+            }
+
+            override fun onKeysLow() {
+                io.execute { publishKeys() }
+            }
         })
         relay = r
         r.start()
@@ -173,10 +191,28 @@ object Hub {
     // ---------- sending ----------
 
     private fun sendEnvelope(peer: String, payload: JSONObject): Boolean {
-        val me = identity ?: return false
-        val x = peerX[peer] ?: return false
-        val env = Envelope.seal(me, peer, x, payload)
+        if (identity == null) return false
+        val env = Signal.encrypt(peer, payload.toString().toByteArray(Charsets.UTF_8))
+        if (env == null) {
+            // no session yet: ask the relay for their bundle and hold the message until it arrives
+            synchronized(waiting) { waiting.getOrPut(peer) { ArrayList() }.add(payload) }
+            relay?.requestKeys(peer)
+            return false
+        }
         return relay?.sendEnvelope(peer, env) ?: false
+    }
+
+    fun publishKeys() {
+        val r = relay ?: return
+        runCatching { r.publishKeys(Signal.bundle()) }
+    }
+
+    private fun flushWaiting(peer: String) {
+        val queued = synchronized(waiting) { waiting.remove(peer) } ?: return
+        for (payload in queued) {
+            val env = Signal.encrypt(peer, payload.toString().toByteArray(Charsets.UTF_8)) ?: continue
+            relay?.sendEnvelope(peer, env)
+        }
     }
 
     fun sendText(peer: String, text: String, reply: String? = null) {
@@ -323,17 +359,9 @@ object Hub {
     // ---------- receiving ----------
 
     private fun handleEnvelope(fromId: String, env: JSONObject) {
-        val me = identity ?: return
-        val payload = Envelope.open(me, fromId, env) ?: return
-
-        // a contact's X key can be refreshed only by an envelope they signed
-        runCatching {
-            val x = Crypto.unb64(env.getString("x"))
-            if (x.size == 32 && !(peerX[fromId]?.contentEquals(x) ?: false)) {
-                peerX[fromId] = x
-                db.setContactX(fromId, Crypto.b64(x))
-            }
-        }
+        if (identity == null) return
+        val plain = Signal.decrypt(fromId, env) ?: return
+        val payload = runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull() ?: return
         if (db.contact(fromId) == null) return   // only people we added can reach us
 
         when (payload.optString("k")) {

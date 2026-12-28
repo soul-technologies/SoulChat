@@ -28,6 +28,8 @@ class RelayClient(
         fun onPresence(peerId: String, online: Boolean)
         fun onOnlinePeers(ids: List<String>)
         fun onSent(envId: String)
+        fun onKeys(peer: String, bundle: JSONObject)
+        fun onKeysLow()
     }
 
     enum class State { OFFLINE, CONNECTING, ONLINE }
@@ -118,6 +120,12 @@ class RelayClient(
                     listener.onOnlinePeers(ids)
                 }
                 "sent" -> listener.onSent(o.optString("id"))
+                "keys" -> {
+                    val id = o.optString("id")
+                    val b = o.optJSONObject("b")
+                    if (b != null && id.isNotEmpty()) listener.onKeys(id, b)
+                }
+                "keys-low" -> listener.onKeysLow()
                 "error" -> setState(State.OFFLINE)
             }
         } catch (e: Exception) {
@@ -133,6 +141,14 @@ class RelayClient(
             put("e", env)
         }
         return sock.send(frame.toString())
+    }
+
+    fun publishKeys(bundle: JSONObject) {
+        send(JSONObject().apply { put("t", "keys"); put("b", bundle) })
+    }
+
+    fun requestKeys(peer: String) {
+        send(JSONObject().apply { put("t", "keys-get"); put("id", peer) })
     }
 
     private fun send(o: JSONObject) {

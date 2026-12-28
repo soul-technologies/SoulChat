@@ -52,6 +52,7 @@ export class Inbox {
     this.sql = state.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS q (id TEXT PRIMARY KEY, from_id TEXT, env TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS log (ts INTEGER, n INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS keys (id TEXT PRIMARY KEY, bundle TEXT, ts INTEGER)`);
   }
 
   async fetch(request) {
@@ -61,6 +62,31 @@ export class Inbox {
       // another phone's inbox handing us mail
       const body = await request.json();
       return this.deliver(body.from, body.env);
+    }
+    if (url.pathname === "/keys") {
+      // the owner publishing what others need to start a session with them
+      const body = await request.json();
+      this.sql.exec(
+        `INSERT OR REPLACE INTO keys (id, bundle, ts) VALUES ('self', ?, ?)`,
+        JSON.stringify(body.bundle), Date.now()
+      );
+      return json({ ok: true });
+    }
+    if (url.pathname === "/keys-take") {
+      // someone wants to open a session with us: hand out the bundle with one one-time prekey
+      const row = this.sql.exec(`SELECT bundle FROM keys WHERE id = 'self'`).toArray()[0];
+      if (!row) return json({ error: "no bundle" }, 404);
+      const bundle = JSON.parse(row.bundle);
+      const pre = Array.isArray(bundle.pk) ? bundle.pk : [];
+      const taken = pre.shift();
+      bundle.pk = pre;
+      this.sql.exec(`UPDATE keys SET bundle = ? WHERE id = 'self'`, JSON.stringify(bundle));
+      if (pre.length < 5) {
+        for (const s of this.sockets()) {
+          try { s.send(JSON.stringify({ t: "keys-low" })); } catch (e) {}
+        }
+      }
+      return json({ bundle: taken ? { ...bundle, pk: [taken] } : { ...bundle, pk: [] } });
     }
     if (url.pathname === "/presence") {
       return json({ online: this.sockets().length > 0 });
@@ -150,6 +176,24 @@ export class Inbox {
       const out = await res.json();
       socket.send(JSON.stringify({ t: "sent", id: msg.e.id }));
       socket.send(JSON.stringify({ t: "presence", id: msg.to, online: !!out.delivered }));
+      return;
+    }
+
+    if (msg.t === "keys" && msg.b) {
+      this.sql.exec(
+        `INSERT OR REPLACE INTO keys (id, bundle, ts) VALUES ('self', ?, ?)`,
+        JSON.stringify(msg.b), Date.now()
+      );
+      return;
+    }
+
+    if (msg.t === "keys-get" && typeof msg.id === "string") {
+      const target = this.env.INBOX.get(this.env.INBOX.idFromName(msg.id));
+      const res = await target.fetch("https://inbox/keys-take", { method: "POST" });
+      if (res.ok) {
+        const out = await res.json();
+        socket.send(JSON.stringify({ t: "keys", id: msg.id, b: out.bundle }));
+      }
       return;
     }
 
