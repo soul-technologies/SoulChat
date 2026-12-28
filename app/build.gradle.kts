@@ -33,7 +33,7 @@ android {
     signingConfigs {
         create("release") {
             val ks = System.getenv("SOULCHAT_KEYSTORE") ?: ""
-            if (ks.isNotEmpty()) {
+            if (ks.isNotEmpty() && file(ks).exists()) {
                 storeFile = file(ks)
                 storePassword = System.getenv("SOULCHAT_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("SOULCHAT_KEY_ALIAS")
@@ -46,7 +46,8 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if ((System.getenv("SOULCHAT_KEYSTORE") ?: "").isNotEmpty()) {
+            val ks = System.getenv("SOULCHAT_KEYSTORE") ?: ""
+            if (ks.isNotEmpty() && file(ks).exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
