@@ -7,12 +7,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.core.content.ContextCompat
 import com.soultechnologies.soulchat.Hub
 import com.soultechnologies.soulchat.net.RelayService
@@ -28,6 +35,7 @@ sealed interface Route {
 class MainActivity : ComponentActivity() {
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val incoming = mutableStateOf<Route?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,16 +44,25 @@ class MainActivity : ComponentActivity() {
         if (Hub.hasAccount) {
             runCatching { ContextCompat.startForegroundService(this, Intent(this, RelayService::class.java)) }
         }
-        setContent { SoulChatTheme { AppRoot(initial = routeFromIntent(intent)) } }
+        incoming.value = routeFromIntent(intent)
+        setContent { SoulChatTheme { AppRoot() } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pending.value = routeFromIntent(intent)
+        incoming.value = routeFromIntent(intent)
     }
 
-    private val pending = mutableStateOf<Route?>(null)
+    override fun onResume() {
+        super.onResume()
+        Hub.foreground.set(true)
+    }
+
+    override fun onPause() {
+        Hub.foreground.set(false)
+        super.onPause()
+    }
 
     private fun routeFromIntent(intent: Intent?): Route {
         val peer = intent?.getStringExtra("peer")
@@ -56,32 +73,47 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun AppRoot(initial: Route) {
-        val hasAccount = Hub.hasAccount
-        var route by remember { mutableStateOf(if (hasAccount) initial else Route.Chats) }
-        var onboarded by remember { mutableStateOf(hasAccount) }
-        val incoming by pending
-        if (incoming != null && onboarded) {
-            route = incoming!!
-            pending.value = null
-        }
+    private fun AppRoot() {
+        var onboarded by remember { mutableStateOf(Hub.hasAccount) }
+        var route by remember { mutableStateOf<Route>(Route.Chats) }
         val rev by Hub.rev.collectAsState()
+        val target by incoming
+
+        LaunchedEffect(target) {
+            if (target != null && onboarded) {
+                route = target!!
+                incoming.value = null
+            }
+        }
 
         if (!onboarded) {
             OnboardingScreen(onDone = { onboarded = true; route = Route.Chats })
             return
         }
-        when (val r = route) {
-            is Route.Chats -> ChatsScreen(
-                rev = rev,
-                onOpen = { route = Route.Chat(it) },
-                onAdd = { route = Route.Add() },
-                onSettings = { route = Route.Settings }
-            )
-            is Route.Chat -> ChatScreen(peer = r.peer, rev = rev, onBack = { route = Route.Chats })
-            is Route.Add -> AddContactScreen(prefill = r.prefill, onBack = { route = Route.Chats }, onAdded = { id -> route = Route.Chat(id) })
-            is Route.Settings -> SettingsScreen(onBack = { route = Route.Chats }, onRecovery = { route = Route.Recovery })
-            is Route.Recovery -> RecoveryScreen(onBack = { route = Route.Settings })
+
+        AnimatedContent(
+            targetState = route,
+            transitionSpec = {
+                (fadeIn(tween(190)) + slideInHorizontally(tween(240)) { it / 14 }) togetherWith fadeOut(tween(120))
+            },
+            label = "screen"
+        ) { r ->
+            when (r) {
+                is Route.Chats -> ChatsScreen(
+                    rev = rev,
+                    onOpen = { route = Route.Chat(it) },
+                    onAdd = { route = Route.Add() },
+                    onSettings = { route = Route.Settings }
+                )
+                is Route.Chat -> ChatScreen(peer = r.peer, rev = rev, onBack = { route = Route.Chats })
+                is Route.Add -> AddContactScreen(
+                    prefill = r.prefill,
+                    onBack = { route = Route.Chats },
+                    onAdded = { id -> route = Route.Chat(id) }
+                )
+                is Route.Settings -> SettingsScreen(onBack = { route = Route.Chats }, onRecovery = { route = Route.Recovery })
+                is Route.Recovery -> RecoveryScreen(onBack = { route = Route.Settings })
+            }
         }
     }
 }

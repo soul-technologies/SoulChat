@@ -1,46 +1,51 @@
 package com.soultechnologies.soulchat.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
-private val Green = Color(0xFF1FBF8F)
-private val GreenDark = Color(0xFF0E8F6A)
-private val Ink = Color(0xFF0B1418)
-private val InkSoft = Color(0xFF14222A)
+// One accent, a deep base, and a lot of air.
+private val Mint = Color(0xFF2EE6A8)
+private val Void = Color(0xFF060A0C)
+private val Panel = Color(0xFF0E161A)
+private val PanelHigh = Color(0xFF16232A)
+private val Mist = Color(0xFFE6F3EF)
+private val Dim = Color(0xFF8FA7A1)
 
 private val Dark = darkColorScheme(
-    primary = Green,
-    onPrimary = Ink,
-    primaryContainer = GreenDark,
-    onPrimaryContainer = Color.White,
-    secondary = Color(0xFF6ED3B4),
-    background = Ink,
-    onBackground = Color(0xFFE8F1EE),
-    surface = InkSoft,
-    onSurface = Color(0xFFE8F1EE),
-    surfaceVariant = Color(0xFF1C2C34),
-    onSurfaceVariant = Color(0xFFB9C9C4)
+    primary = Mint,
+    onPrimary = Void,
+    primaryContainer = Color(0xFF10352B),
+    onPrimaryContainer = Mint,
+    secondary = Color(0xFF7FE7C6),
+    onSecondary = Void,
+    tertiary = Color(0xFF9BB7FF),
+    background = Void,
+    onBackground = Mist,
+    surface = Panel,
+    onSurface = Mist,
+    surfaceVariant = PanelHigh,
+    onSurfaceVariant = Dim,
+    outline = Color(0xFF26403A),
+    error = Color(0xFFFF6B6B),
+    errorContainer = Color(0xFF3A1414),
+    onErrorContainer = Color(0xFFFFD9D9)
 )
 
-private val Light = lightColorScheme(
-    primary = GreenDark,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFB9F0DF),
-    onPrimaryContainer = Ink,
-    secondary = Color(0xFF1F8F70),
-    background = Color(0xFFF6FBF9),
-    onBackground = Ink,
-    surface = Color.White,
-    onSurface = Ink,
-    surfaceVariant = Color(0xFFE4EFEB),
-    onSurfaceVariant = Color(0xFF3C4B47)
+private val SoulShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 @Composable
 fun SoulChatTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    // dark-first: the same palette in light and dark keeps the identity the same everywhere
+    MaterialTheme(colorScheme = Dark, shapes = SoulShapes, content = content)
 }
