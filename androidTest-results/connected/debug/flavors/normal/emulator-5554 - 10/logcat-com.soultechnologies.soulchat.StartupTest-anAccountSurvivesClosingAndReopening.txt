@@ -1,0 +1,86 @@
+12-29 19:21:26.761  3550  3569 I TestRunner: started: anAccountSurvivesClosingAndReopening(com.soultechnologies.soulchat.StartupTest)
+12-29 19:21:26.857  1914  1939 E system_server: Invalid ID 0x00000000.
+12-29 19:21:26.868  1914  2297 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:26.871  1914  2297 I chatty  : uid=1000(system) Binder:1914_7 identical 18 lines
+12-29 19:21:26.871  1914  2297 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:26.872  3550  3550 W ActivityThread: handleWindowVisibility: no activity for token android.os.BinderProxy@674ca2f
+12-29 19:21:26.872  1914  2297 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:26.883  1914  2297 I chatty  : uid=1000(system) Binder:1914_7 identical 18 lines
+12-29 19:21:26.883  1914  2297 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:26.885  1723  1957 E SurfaceFlinger: ro.sf.lcd_density must be defined as a build property
+12-29 19:21:26.885  1723  1957 E SurfaceFlinger: ro.sf.lcd_density must be defined as a build property
+12-29 19:21:26.886  3550  5167 D libEGL  : Emulator has host GPU support, qemu.gles is set to 1.
+12-29 19:21:26.897  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:26.912  3550  5167 W libc    : Unable to set property "qemu.gles" to "1": connection failed; errno=13 (Permission denied)
+12-29 19:21:26.928  3550  5167 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-29 19:21:26.928  3550  5167 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-29 19:21:26.929  3550  5167 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-29 19:21:26.870  3550  3550 W RenderThread: type=1400 audit(0.0:48): avc: denied { write } for name="property_service" dev="tmpfs" ino=7354 scontext=u:r:untrusted_app:s0:c116,c256,c512,c768 tcontext=u:object_r:property_socket:s0 tclass=sock_file permissive=0 app=com.soultechnologies.soulchat
+12-29 19:21:27.018  1914  1939 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:27.019  1914  1939 I chatty  : uid=1000(system) android.anim identical 8 lines
+12-29 19:21:27.019  1914  1939 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:27.027  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@5b29d1f in: PRE_ON_CREATE
+12-29 19:21:27.199  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@5b29d1f in: CREATED
+12-29 19:21:27.205  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@5b29d1f in: STARTED
+12-29 19:21:27.212  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@5b29d1f in: RESUMED
+12-29 19:21:27.391  2618  2790 D EGL_emulation: eglMakeCurrent: 0x7c3bab863ae0: ver 3 0 (tinfo 0x7c3bab818ee0)
+12-29 19:21:27.531  2058  2058 W System  : ClassLoader referenced unknown path:
+12-29 19:21:27.551  3550  3563 W System  : A resource failed to call close.
+12-29 19:21:27.567  3550  3550 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+12-29 19:21:28.206  3550  3550 W logies.soulcha: Class androidx.compose.runtime.snapshots.SnapshotStateList failed lock verification and will run slower.
+12-29 19:21:28.206  3550  3550 W logies.soulcha: Common causes for lock verification issues are non-optimized dex code
+12-29 19:21:28.206  3550  3550 W logies.soulcha: and incorrect proguard optimizations.
+12-29 19:21:28.307  3550  3550 W logies.soulcha: Accessing hidden method Landroid/view/View;->getViewRootImpl()Landroid/view/ViewRootImpl; (greylist, reflection, allowed)
+12-29 19:21:28.307  3550  3550 W logies.soulcha: Accessing hidden field Landroid/view/View$AttachInfo;->mVisibleInsets:Landroid/graphics/Rect; (greylist, reflection, allowed)
+12-29 19:21:28.307  3550  3550 W logies.soulcha: Accessing hidden field Landroid/view/ViewRootImpl;->mAttachInfo:Landroid/view/View$AttachInfo; (greylist, reflection, allowed)
+12-29 19:21:28.511  3550  5165 D HostConnection: HostConnection::get() New Host Connection established 0x7c3bab854780, tid 5165
+12-29 19:21:28.513  3550  5165 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0
+12-29 19:21:28.527  3550  5165 D EGL_emulation: eglCreateContext: 0x7c3bab854be0: maj 3 min 0 rcv 3
+12-29 19:21:28.535  3550  5165 D EGL_emulation: eglMakeCurrent: 0x7c3bab854be0: ver 3 0 (tinfo 0x7c3bab80d9e0)
+12-29 19:21:28.547  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:28.548  1567  1567 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@3.0::IMapper/default in either framework or device manifest.
+12-29 19:21:28.548  3550  5165 W Gralloc3: mapper 3.x is not supported
+12-29 19:21:28.552  3550  5165 D HostConnection: createUnique: call
+12-29 19:21:28.552  3550  5165 D HostConnection: HostConnection::get() New Host Connection established 0x7c3bab854d20, tid 5165
+12-29 19:21:28.552  3550  5165 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0
+12-29 19:21:28.553  3550  5165 D eglCodecCommon: allocate: Ask for block of size 0x1000
+12-29 19:21:28.553  3550  5165 D eglCodecCommon: allocate: ioctl allocate returned offset 0x3ff807000 size 0x2000
+12-29 19:21:28.554  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:28.555  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:28.569  3550  5165 D EGL_emulation: eglMakeCurrent: 0x7c3bab854be0: ver 3 0 (tinfo 0x7c3bab80d9e0)
+12-29 19:21:28.919  3550  5165 I OpenGLRenderer: Davey! duration=1558ms; Flags=1, IntendedVsync=208611507255, Vsync=208828173913, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=208843250290, AnimationStart=208843324690, PerformTraversalsStart=208843371080, DrawStart=209806289880, SyncQueued=209820507770, SyncStart=209821244240, IssueDrawCommandsStart=209821280100, SwapBuffers=210092374790, FrameCompleted=210171017220, DequeueBufferDuration=141000, QueueBufferDuration=37039000,
+12-29 19:21:28.922  1914  1945 I ActivityTaskManager: Displayed com.soultechnologies.soulchat/.ui.MainActivity: +2s114ms
+12-29 19:21:28.974  3550  3550 I Choreographer: Skipped 69 frames!  The application may be doing too much work on its main thread.
+12-29 19:21:29.079  3550  5165 I OpenGLRenderer: Davey! duration=1268ms; Flags=0, IntendedVsync=209061562141, Vsync=210211562095, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=210226653830, AnimationStart=210226707400, PerformTraversalsStart=210235604770, DrawStart=210259605460, SyncQueued=210265854880, SyncStart=210266917410, IssueDrawCommandsStart=210268854640, SwapBuffers=210275914890, FrameCompleted=210331392520, DequeueBufferDuration=6874000, QueueBufferDuration=1543000,
+12-29 19:21:29.171  1914  2298 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:29.171  1914  2298 I chatty  : uid=1000(system) Binder:1914_8 identical 8 lines
+12-29 19:21:29.171  1914  2298 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:29.201  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@5b29d1f in: PAUSED
+12-29 19:21:29.241  1914  2298 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:29.269  1914  2298 I chatty  : uid=1000(system) Binder:1914_8 identical 38 lines
+12-29 19:21:29.269  1914  2298 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:29.272  3550  3550 W ActivityThread: handleWindowVisibility: no activity for token android.os.BinderProxy@d505e05
+12-29 19:21:29.282  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@dd3beb2 in: PRE_ON_CREATE
+12-29 19:21:29.307  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:29.328  1914  1939 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:29.329  1914  1939 I chatty  : uid=1000(system) android.anim identical 18 lines
+12-29 19:21:29.329  1914  1939 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:29.335  1723  2499 D PermissionCache: checking android.permission.READ_FRAME_BUFFER for uid=1000 => granted (341 us)
+12-29 19:21:29.335  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:29.462  1914  2297 W system_server: Long monitor contention with owner android.anim (1939) at void com.android.server.wm.WindowSurfacePlacer.lambda$new$0$WindowSurfacePlacer()(WindowSurfacePlacer.java:61) waiters=1 in com.android.server.wm.WindowProcessController com.android.server.wm.ActivityTaskManagerService$LocalService.getTopApp() for 132ms
+12-29 19:21:29.479  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@dd3beb2 in: CREATED
+12-29 19:21:29.479  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@dd3beb2 in: STARTED
+12-29 19:21:29.480  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@dd3beb2 in: RESUMED
+12-29 19:21:29.583  2618  2627 I droid.launcher: NativeAlloc concurrent copying GC freed 7452(376KB) AllocSpace objects, 3(196KB) LOS objects, 49% free, 2781KB/5563KB, paused 663us total 108.626ms
+12-29 19:21:29.640  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:29.644  1696  1844 I chatty  : uid=1000(system) HwBinder:1696_2 identical 1 line
+12-29 19:21:29.646  1696  1844 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-29 19:21:29.695  3550  5165 D EGL_emulation: eglMakeCurrent: 0x7c3bab854be0: ver 3 0 (tinfo 0x7c3bab80d9e0)
+12-29 19:21:29.804  3550  5165 I chatty  : uid=10116(com.soultechnologies.soulchat) RenderThread identical 1 line
+12-29 19:21:29.891  3550  5165 D EGL_emulation: eglMakeCurrent: 0x7c3bab854be0: ver 3 0 (tinfo 0x7c3bab80d9e0)
+12-29 19:21:30.054  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@5b29d1f in: STOPPED
+12-29 19:21:30.073  3550  3550 D LifecycleMonitor: Lifecycle status change: com.soultechnologies.soulchat.ui.MainActivity@5b29d1f in: DESTROYED
+12-29 19:21:30.101  1914  2298 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:30.101  1914  2298 I chatty  : uid=1000(system) Binder:1914_8 identical 8 lines
+12-29 19:21:30.101  1914  2298 W InputReader: Device has associated, but no associated display id.
+12-29 19:21:30.107  3550  3569 I TestRunner: finished: anAccountSurvivesClosingAndReopening(com.soultechnologies.soulchat.StartupTest)

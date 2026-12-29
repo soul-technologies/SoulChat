@@ -1,0 +1,2 @@
+12-29 19:21:26.428  3550  3569 I TestRunner: started: aChangedEnvelopeIsRefused(com.soultechnologies.soulchat.SignalRoundTripTest)
+12-29 19:21:26.759  3550  3569 I TestRunner: finished: aChangedEnvelopeIsRefused(com.soultechnologies.soulchat.SignalRoundTripTest)

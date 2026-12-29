@@ -1,0 +1,328 @@
+# 2026-12-29T19:21:33.182539485Z:
+test_suite_meta_data {
+  scheduled_test_case_count: 6
+}
+test_status: PASSED
+test_result {
+  test_case {
+    test_class: "SignalRoundTripTest"
+    test_package: "com.soultechnologies.soulchat"
+    test_method: "aPhotoAndAVoiceNoteSurviveTheSameTrip"
+    start_time {
+      seconds: 1798572085
+      nanos: 929000000
+    }
+    end_time {
+      seconds: 1798572086
+      nanos: 504000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/logcat-com.soultechnologies.soulchat.SignalRoundTripTest-aPhotoAndAVoiceNoteSurviveTheSameTrip.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "SignalRoundTripTest"
+    test_package: "com.soultechnologies.soulchat"
+    test_method: "identitiesDifferAndSurviveARestart"
+    start_time {
+      seconds: 1798572086
+      nanos: 521000000
+    }
+    end_time {
+      seconds: 1798572086
+      nanos: 722000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/logcat-com.soultechnologies.soulchat.SignalRoundTripTest-identitiesDifferAndSurviveARestart.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "SignalRoundTripTest"
+    test_package: "com.soultechnologies.soulchat"
+    test_method: "messageFromOnePhoneOpensOnTheOther"
+    start_time {
+      seconds: 1798572086
+      nanos: 725000000
+    }
+    end_time {
+      seconds: 1798572087
+      nanos: 127000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/logcat-com.soultechnologies.soulchat.SignalRoundTripTest-messageFromOnePhoneOpensOnTheOther.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "SignalRoundTripTest"
+    test_package: "com.soultechnologies.soulchat"
+    test_method: "aChangedEnvelopeIsRefused"
+    start_time {
+      seconds: 1798572087
+      nanos: 130000000
+    }
+    end_time {
+      seconds: 1798572087
+      nanos: 456000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/logcat-com.soultechnologies.soulchat.SignalRoundTripTest-aChangedEnvelopeIsRefused.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "StartupTest"
+    test_package: "com.soultechnologies.soulchat"
+    test_method: "anAccountSurvivesClosingAndReopening"
+    start_time {
+      seconds: 1798572087
+      nanos: 459000000
+    }
+    end_time {
+      seconds: 1798572090
+      nanos: 820000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/logcat-com.soultechnologies.soulchat.StartupTest-anAccountSurvivesClosingAndReopening.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "StartupTest"
+    test_package: "com.soultechnologies.soulchat"
+    test_method: "aMessageCanBeStoredAndRead"
+    start_time {
+      seconds: 1798572091
+      nanos: 588000000
+    }
+    end_time {
+      seconds: 1798572091
+      nanos: 689000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/logcat-com.soultechnologies.soulchat.StartupTest-aMessageCanBeStoredAndRead.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+output_artifact {
+  label {
+    label: "test-results.log"
+    namespace: "com.google.testing.platform.runtime.android.driver.AndroidInstrumentationDriver"
+  }
+  source_path {
+    path: "/home/runner/work/SoulChat/SoulChat/app/build/outputs/androidTest-results/connected/debug/flavors/normal/emulator-5554 - 10/testlog/test-results.log"
+  }
+  type: TEST_DATA
+  mime_type: "text/plain"
+}

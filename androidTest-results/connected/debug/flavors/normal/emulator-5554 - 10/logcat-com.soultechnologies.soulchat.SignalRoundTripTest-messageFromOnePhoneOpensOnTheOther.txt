@@ -1,0 +1,2 @@
+12-29 19:21:26.031  3550  3569 I TestRunner: started: messageFromOnePhoneOpensOnTheOther(com.soultechnologies.soulchat.SignalRoundTripTest)
+12-29 19:21:26.426  3550  3569 I TestRunner: finished: messageFromOnePhoneOpensOnTheOther(com.soultechnologies.soulchat.SignalRoundTripTest)

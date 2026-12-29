@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.soultechnologies.soulchat.SignalRoundTripTest" tests="6" failures="0" errors="0" skipped="0" time="7.177" timestamp="2026-12-29T19:21:33" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 10" />
+    <property name="flavor" value="normal" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="aPhotoAndAVoiceNoteSurviveTheSameTrip" classname="com.soultechnologies.soulchat.SignalRoundTripTest" time="0.557" />
+  <testcase name="identitiesDifferAndSurviveARestart" classname="com.soultechnologies.soulchat.SignalRoundTripTest" time="0.194" />
+  <testcase name="messageFromOnePhoneOpensOnTheOther" classname="com.soultechnologies.soulchat.SignalRoundTripTest" time="0.406" />
+  <testcase name="aChangedEnvelopeIsRefused" classname="com.soultechnologies.soulchat.SignalRoundTripTest" time="0.326" />
+  <testcase name="anAccountSurvivesClosingAndReopening" classname="com.soultechnologies.soulchat.StartupTest" time="3.369" />
+  <testcase name="aMessageCanBeStoredAndRead" classname="com.soultechnologies.soulchat.StartupTest" time="0.104" />
+</testsuite>

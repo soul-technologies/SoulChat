@@ -1,0 +1,8 @@
+12-29 19:21:25.211  3550  3569 I TestRunner: started: aPhotoAndAVoiceNoteSurviveTheSameTrip(com.soultechnologies.soulchat.SignalRoundTripTest)
+12-29 19:21:25.295  1760  1760 I keystore: del USRPKEY_soulchat-local-v1 10116
+12-29 19:21:25.295  1760  1760 I keystore: del USRSKEY_soulchat-local-v1 10116
+12-29 19:21:25.296  1760  1760 I keystore: del USRCERT_soulchat-local-v1 10116
+12-29 19:21:25.296  1760  1760 I keystore: del CACERT_soulchat-local-v1 10116
+12-29 19:21:25.300  1760  3574 D DropBoxManager: About to call service->add()
+12-29 19:21:25.302  1760  3574 D DropBoxManager: service->add returned No error
+12-29 19:21:25.804  3550  3569 I TestRunner: finished: aPhotoAndAVoiceNoteSurviveTheSameTrip(com.soultechnologies.soulchat.SignalRoundTripTest)

@@ -1,0 +1,200 @@
++ export PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ RC=0
++ adb version
+Android Debug Bridge version 1.0.41
+Version 37.0.3-16887417
+Installed as /usr/local/lib/android/sdk/platform-tools/adb
+Running on Linux 7.0.0-1024-azure (x86_64)
++ echo no
++ sdkmanager --install 'system-images;android-29;default;x86_64' platform-tools emulator
++ export ANDROID_USER_HOME=/home/runner/.android
++ ANDROID_USER_HOME=/home/runner/.android
++ export ANDROID_AVD_HOME=/home/runner/.android/avd
++ ANDROID_AVD_HOME=/home/runner/.android/avd
++ mkdir -p /home/runner/.android/avd
++ echo no
++ avdmanager create avd -n ci29 -k 'system-images;android-29;default;x86_64' -d pixel_2 -p /home/runner/.android/avd/ci29.avd --force
++ avdmanager list avd
+Available Android Virtual Devices:
+    Name: ci29
+  Device: pixel_2 (Google)
+    Path: /home/runner/.android/avd/ci29.avd
+  Target: Default Android System Image
+          Based on: Android 10.0 ("Q") Tag/ABI: default/x86_64
+  Sdcard: 512 MB
++ emulator -accel-check
+accel:
+0
+KVM (version 12) is installed and usable.
+accel
++ EMU=2566
++ nohup emulator -avd ci29 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none -no-metrics
++ adb start-server
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
++ adb wait-for-device
++ BOOT=0
+++ seq 1 120
++ for i in $(seq 1 120)
++ sleep 5
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
+++ head -1
++ S=1
++ '[' 1 = 1 ']'
++ BOOT=1
++ echo 'booted after 5s'
+booted after 5s
++ break
++ '[' 1 '!=' 1 ']'
++ adb devices
+List of devices attached
+emulator-5554	device
+
++ adb shell getprop ro.build.version.sdk
+29
++ chmod +x gradlew
++ ./gradlew --no-daemon :app:assembleNormalDebug :app:assembleNormalDebugAndroidTest
++ tail -40 ci/build.log
+> Task :app:generateNormalDebugAndroidTestResValues
+> Task :app:checkNormalDebugAndroidTestAarMetadata
+> Task :app:mapNormalDebugAndroidTestSourceSetPaths
+> Task :app:generateNormalDebugAndroidTestResources
+> Task :app:mergeNormalDebugAndroidTestShaders
+> Task :app:compileNormalDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateNormalDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeNormalDebugAndroidTestResources
+> Task :app:javaPreCompileNormalDebugAndroidTest
+> Task :app:mergeNormalDebugAndroidTestAssets
+> Task :app:compressNormalDebugAndroidTestAssets
+> Task :app:processNormalDebugAndroidTestResources
+> Task :app:checkNormalDebugAndroidTestDuplicateClasses
+> Task :app:desugarNormalDebugAndroidTestFileDependencies
+> Task :app:compileNormalDebugAndroidTestKotlin
+> Task :app:mergeExtDexNormalDebugAndroidTest
+> Task :app:packageNormalDebug
+> Task :app:createNormalDebugApkListingFileRedirect
+> Task :app:assembleNormalDebug
+> Task :app:compileNormalDebugAndroidTestJavaWithJavac
+> Task :app:mergeLibDexNormalDebugAndroidTest
+
+> Task :app:dexBuilderNormalDebugAndroidTest
+WARNING: D8: An error occurred when parsing kotlin metadata. This normally happens when using a newer version of kotlin than the kotlin version released when this version of R8 was created. To find compatible kotlin versions, please see: https://developer.android.com/studio/build/kotlin-d8-r8-versions
+
+> Task :app:mergeNormalDebugAndroidTestGlobalSynthetics
+> Task :app:processNormalDebugAndroidTestJavaRes
+> Task :app:mergeProjectDexNormalDebugAndroidTest
+> Task :app:mergeNormalDebugAndroidTestJniLibFolders
+> Task :app:mergeNormalDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripNormalDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningNormalDebugAndroidTest
+> Task :app:mergeNormalDebugAndroidTestJavaResource
+> Task :app:writeNormalDebugAndroidTestSigningConfigVersions
+> Task :app:packageNormalDebugAndroidTest
+> Task :app:createNormalDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleNormalDebugAndroidTest
+
+BUILD SUCCESSFUL in 2m 47s
+68 actionable tasks: 68 executed
++ '[' 0 = 0 ']'
++ ls -l app/build/outputs/apk/normal/debug/
+total 258764
+-rw-r--r-- 1 runner runner 89837920 Dec 29 19:20 app-normal-arm64-v8a-debug.apk
+-rw-r--r-- 1 runner runner 83663368 Dec 29 19:20 app-normal-armeabi-v7a-debug.apk
+-rw-r--r-- 1 runner runner 91461810 Dec 29 19:20 app-normal-x86_64-debug.apk
+-rw-r--r-- 1 runner runner     1094 Dec 29 19:20 output-metadata.json
++ adb install -r -t app/build/outputs/apk/normal/debug/app-normal-x86_64-debug.apk
++ cat ci/install.log
+Performing Streamed Install
+Success
++ adb shell pm list packages
++ grep -i soulchat
+package:com.soultechnologies.soulchat
++ ./gradlew --no-daemon connectedNormalDebugAndroidTest --info
++ tail -80 ci/test.log
+Transforming ui-text-release.aar (androidx.compose.ui:ui-text-android:1.7.6) with AarToClassTransform
+Transforming ui-tooling-preview-release.aar (androidx.compose.ui:ui-tooling-preview-android:1.7.6) with AarToClassTransform
+Transforming ui-tooling-release.aar (androidx.compose.ui:ui-tooling-android:1.7.6) with AarToClassTransform
+Transforming ui-graphics-release.aar (androidx.compose.ui:ui-graphics-android:1.7.6) with AarToClassTransform
+Transforming loader-1.0.0.aar (androidx.loader:loader:1.0.0) with AarToClassTransform
+Transforming savedstate-ktx-1.2.1.aar (androidx.savedstate:savedstate-ktx:1.2.1) with AarToClassTransform
+Transforming savedstate-1.2.1.aar (androidx.savedstate:savedstate:1.2.1) with AarToClassTransform
+Transforming emoji2-views-helper-1.3.0.aar (androidx.emoji2:emoji2-views-helper:1.3.0) with AarToClassTransform
+Transforming emoji2-1.3.0.aar (androidx.emoji2:emoji2:1.3.0) with AarToClassTransform
+Transforming lifecycle-viewmodel-2.8.3.aar (androidx.lifecycle:lifecycle-viewmodel:2.8.3) with AarToClassTransform
+Transforming lifecycle-viewmodel-release.aar (androidx.lifecycle:lifecycle-viewmodel-android:2.8.3) with AarToClassTransform
+Transforming lifecycle-livedata-core-ktx-2.8.3.aar (androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3) with AarToClassTransform
+Transforming lifecycle-process-2.8.3.aar (androidx.lifecycle:lifecycle-process:2.8.3) with AarToClassTransform
+Transforming lifecycle-common-jvm-2.8.3.jar (androidx.lifecycle:lifecycle-common-jvm:2.8.3) with IdentityTransform
+Transforming lifecycle-runtime-ktx-release.aar (androidx.lifecycle:lifecycle-runtime-ktx-android:2.8.3) with AarToClassTransform
+Transforming lifecycle-runtime-release.aar (androidx.lifecycle:lifecycle-runtime-android:2.8.3) with AarToClassTransform
+Transforming lifecycle-viewmodel-savedstate-2.8.3.aar (androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3) with AarToClassTransform
+Transforming lifecycle-viewmodel-ktx-2.8.3.aar (androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3) with AarToClassTransform
+Transforming lifecycle-livedata-core-2.8.3.aar (androidx.lifecycle:lifecycle-livedata-core:2.8.3) with AarToClassTransform
+Transforming lifecycle-livedata-2.8.3.aar (androidx.lifecycle:lifecycle-livedata:2.8.3) with AarToClassTransform
+Transforming lifecycle-common-java8-2.8.3.jar (androidx.lifecycle:lifecycle-common-java8:2.8.3) with IdentityTransform
+Transforming lifecycle-runtime-compose-release.aar (androidx.lifecycle:lifecycle-runtime-compose-android:2.8.3) with AarToClassTransform
+Transforming lifecycle-viewmodel-compose-release.aar (androidx.lifecycle:lifecycle-viewmodel-compose-android:2.8.3) with AarToClassTransform
+Transforming ui-release.aar (androidx.compose.ui:ui-android:1.7.6) with AarToClassTransform
+Transforming activity-ktx-1.9.0.aar (androidx.activity:activity-ktx:1.9.0) with AarToClassTransform
+Transforming activity-compose-1.9.0.aar (androidx.activity:activity-compose:1.9.0) with AarToClassTransform
+Transforming activity-1.9.0.aar (androidx.activity:activity:1.9.0) with AarToClassTransform
+Transforming vectordrawable-animated-1.1.0.aar (androidx.vectordrawable:vectordrawable-animated:1.1.0) with AarToClassTransform
+Transforming vectordrawable-1.1.0.aar (androidx.vectordrawable:vectordrawable:1.1.0) with AarToClassTransform
+Transforming vectordrawable-1.1.0.aar (androidx.vectordrawable:vectordrawable:1.1.0) with AarToClassTransform
+Transforming viewpager-1.0.0.aar (androidx.viewpager:viewpager:1.0.0) with AarToClassTransform
+Transforming customview-1.0.0.aar (androidx.customview:customview:1.0.0) with AarToClassTransform
+Transforming autofill-1.0.0.aar (androidx.autofill:autofill:1.0.0) with AarToClassTransform
+Transforming graphics-path-1.0.1.aar (androidx.graphics:graphics-path:1.0.1) with AarToClassTransform
+Transforming core-1.13.1.aar (androidx.core:core:1.13.1) with AarToClassTransform
+Transforming core-1.13.1.aar (androidx.core:core:1.13.1) with AarToClassTransform
+Transforming customview-poolingcontainer-1.0.0.aar (androidx.customview:customview-poolingcontainer:1.0.0) with AarToClassTransform
+Transforming core-ktx-1.13.1.aar (androidx.core:core-ktx:1.13.1) with AarToClassTransform
+Transforming libsignal-android-0.86.5.aar (org.signal:libsignal-android:0.86.5) with AarToClassTransform
+Transforming libsignal-client-0.86.5.jar (org.signal:libsignal-client:0.86.5) with IdentityTransform
+Transforming runtime-saveable-release.aar (androidx.compose.runtime:runtime-saveable-android:1.7.6) with AarToClassTransform
+Transforming runtime-release.aar (androidx.compose.runtime:runtime-android:1.7.6) with AarToClassTransform
+Transforming kotlinx-coroutines-core-jvm-1.10.2.jar (org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2) with IdentityTransform
+Transforming kotlinx-coroutines-android-1.10.2.jar (org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2) with IdentityTransform
+Transforming okhttp-4.12.0.jar (com.squareup.okhttp3:okhttp:4.12.0) with IdentityTransform
+Transforming okio-jvm-3.6.0.jar (com.squareup.okio:okio-jvm:3.6.0) with IdentityTransform
+Transforming kotlin-stdlib-jdk8-1.9.10.jar (org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10) with IdentityTransform
+Transforming versionedparcelable-1.1.1.aar (androidx.versionedparcelable:versionedparcelable:1.1.1) with AarToClassTransform
+Transforming collection-ktx-1.4.4.jar (androidx.collection:collection-ktx:1.4.4) with IdentityTransform
+Transforming collection-jvm-1.4.4.jar (androidx.collection:collection-jvm:1.4.4) with IdentityTransform
+Transforming kotlin-stdlib-jdk7-1.9.10.jar (org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.10) with IdentityTransform
+Transforming annotation-experimental-1.4.1.aar (androidx.annotation:annotation-experimental:1.4.1) with AarToClassTransform
+Transforming cursoradapter-1.0.0.aar (androidx.cursoradapter:cursoradapter:1.0.0) with AarToClassTransform
+Transforming resourceinspection-annotation-1.0.1.jar (androidx.resourceinspection:resourceinspection-annotation:1.0.1) with IdentityTransform
+Transforming interpolator-1.0.0.aar (androidx.interpolator:interpolator:1.0.0) with AarToClassTransform
+Transforming interpolator-1.0.0.aar (androidx.interpolator:interpolator:1.0.0) with AarToClassTransform
+Transforming profileinstaller-1.3.1.aar (androidx.profileinstaller:profileinstaller:1.3.1) with AarToClassTransform
+Transforming startup-runtime-1.1.1.aar (androidx.startup:startup-runtime:1.1.1) with AarToClassTransform
+Transforming tracing-1.0.0.aar (androidx.tracing:tracing:1.0.0) with AarToClassTransform
+Transforming concurrent-futures-1.1.0.jar (androidx.concurrent:concurrent-futures:1.1.0) with IdentityTransform
+Transforming core-runtime-2.2.0.aar (androidx.arch.core:core-runtime:2.2.0) with AarToClassTransform
+Transforming core-common-2.2.0.jar (androidx.arch.core:core-common:2.2.0) with IdentityTransform
+Transforming annotation-jvm-1.8.1.jar (androidx.annotation:annotation-jvm:1.8.1) with IdentityTransform
+Transforming kotlin-stdlib-2.1.0.jar (org.jetbrains.kotlin:kotlin-stdlib:2.1.0) with IdentityTransform
+Transforming bcprov-jdk18on-1.78.1.jar (org.bouncycastle:bcprov-jdk18on:1.78.1) with IdentityTransform
+Transforming zxing-android-embedded-4.3.0.aar (com.journeyapps:zxing-android-embedded:4.3.0) with AarToClassTransform
+Transforming core-3.5.3.jar (com.google.zxing:core:3.5.3) with IdentityTransform
+Transforming annotations-23.0.0.jar (org.jetbrains:annotations:23.0.0) with IdentityTransform
+Transforming listenablefuture-1.0.jar (com.google.guava:listenablefuture:1.0) with IdentityTransform
+Transforming junit-1.2.1.aar (androidx.test.ext:junit:1.2.1) with AarToClassTransform
+Transforming runner-1.6.2.aar (androidx.test:runner:1.6.2) with AarToClassTransform
+Transforming core-1.6.1.aar (androidx.test:core:1.6.1) with AarToClassTransform
+Transforming storage-1.5.0.aar (androidx.test.services:storage:1.5.0) with AarToClassTransform
+Transforming monitor-1.7.2.aar (androidx.test:monitor:1.7.2) with AarToClassTransform
+Transforming concurrent-futures-ktx-1.1.0.jar (androidx.concurrent:concurrent-futures-ktx:1.1.0) with IdentityTransform
+Transforming junit-4.13.2.jar (junit:junit:4.13.2) with IdentityTransform
+Transforming hamcrest-core-1.3.jar (org.hamcrest:hamcrest-core:1.3) with IdentityTransform
+
+BUILD SUCCESSFUL in 32s
+69 actionable tasks: 1 executed, 68 up-to-date
++ adb logcat -d
++ adb shell getprop
++ cp -r app/build/outputs/androidTest-results ci/
++ cp -r app/build/reports/androidTests ci/reports
++ exit 0

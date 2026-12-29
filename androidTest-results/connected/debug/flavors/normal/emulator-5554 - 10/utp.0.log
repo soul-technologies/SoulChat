@@ -1,0 +1,30 @@
+INFO: Constructing runner from config.
+INFO: Configuring Android Instrumentation driver: android_instrumentation_runtime {
+  instrumentation_info {
+    app_package: "com.soultechnologies.soulchat"
+    test_package: "com.soultechnologies.soulchat.test"
+    test_runner_class: "androidx.test.runner.AndroidJUnitRunner"
+  }
+  instrumentation_args {
+    args_map {
+      key: "additionalTestOutputDir"
+      value: "/sdcard/Android/media/com.soultechnologies.soulchat/additional_test_output"
+    }
+  }
+}
+am_instrument_timeout: 31536000
+
+INFO: No installables found in test fixture. Nothing to install.
+INFO: Installing [/home/runner/work/SoulChat/SoulChat/app/build/outputs/apk/normal/debug/app-normal-x86_64-debug.apk] on device emulator-5554.
+INFO: Installing [/home/runner/work/SoulChat/SoulChat/app/build/outputs/apk/androidTest/normal/debug/app-normal-debug-androidTest.apk] on device emulator-5554.
+INFO: Start logcat streaming.
+INFO: Running Android Instrumentation driver.
+INFO: Stop logcat streaming.
+INFO: Uninstalling com.soultechnologies.soulchat for device emulator-5554.
+INFO: Uninstalling com.soultechnologies.soulchat.test for device emulator-5554.
+INFO: Execute com.soultechnologies.soulchat.SignalRoundTripTest.aPhotoAndAVoiceNoteSurviveTheSameTrip: PASSED
+INFO: Execute com.soultechnologies.soulchat.SignalRoundTripTest.identitiesDifferAndSurviveARestart: PASSED
+INFO: Execute com.soultechnologies.soulchat.SignalRoundTripTest.messageFromOnePhoneOpensOnTheOther: PASSED
+INFO: Execute com.soultechnologies.soulchat.SignalRoundTripTest.aChangedEnvelopeIsRefused: PASSED
+INFO: Execute com.soultechnologies.soulchat.StartupTest.anAccountSurvivesClosingAndReopening: PASSED
+INFO: Execute com.soultechnologies.soulchat.StartupTest.aMessageCanBeStoredAndRead: PASSED
