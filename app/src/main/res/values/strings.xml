@@ -37,6 +37,11 @@
     <string name="check_updates">تحديث التطبيق</string>
     <string name="about">عن التطبيق</string>
     <string name="about_body">SoulChat\nمحادثات مشفّرة من هاتف لهاتف.\n\nAHMED ADEL\nSoul Technologies</string>
+    <string name="notif_text">إظهار نص الرسالة في الإشعار</string>
+    <string name="notif_text_note">مقفول في الأول، فالإشعار بيقول \"رسالة جديدة\" بس. لو شغّلته، نص الرسالة بيبان على شاشة القفل.</string>
+    <string name="keep_running">خلي التطبيق شغال في الخلفية</string>
+    <string name="keep_running_note">افتح ده واختار السماح، وشيل SoulChat من قايمة توفير الطاقة. على شاومي كمان شغّل \"Autostart\" من إعدادات التطبيق، وإلا الرسايل مش هتوصل والتطبيق مقفول.</string>
+    <string name="notif_hidden">رسالة جديدة</string>
     <string name="notif_channel">الرسائل</string>
     <string name="notif_service">SoulChat شغّال</string>
     <string name="notif_service_body">بيستقبل الرسايل في الخلفية</string>

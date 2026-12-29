@@ -51,6 +51,7 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
     var name by remember { mutableStateOf(Hub.prefs.name) }
     var typing by remember { mutableStateOf(Hub.prefs.typingOn) }
     var receipts by remember { mutableStateOf(Hub.prefs.receiptsOn) }
+    var notifText by remember { mutableStateOf(Hub.prefs.notifText) }
     var relay by remember { mutableStateOf(Hub.prefs.relayUrl) }
     var status by remember { mutableStateOf<String?>(null) }
     var shotsAll by remember { mutableStateOf(Hub.prefs.screenshotAll) }
@@ -145,6 +146,21 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
             HorizontalDivider()
             ToggleRow(stringResource(R.string.typing_on), typing) { typing = it; Hub.prefs.typingOn = it }
             ToggleRow(stringResource(R.string.read_receipts), receipts) { receipts = it; Hub.prefs.receiptsOn = it }
+            ToggleRow(stringResource(R.string.notif_text), notifText) { notifText = it; Hub.prefs.notifText = it }
+            Text(
+                stringResource(R.string.notif_text_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = { keepRunning(ctx) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.keep_running))
+            }
+            Text(
+                stringResource(R.string.keep_running_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
@@ -152,6 +168,7 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
             ToggleRow(stringResource(R.string.screenshots_all), shotsAll) {
                 shotsAll = it
                 Hub.prefs.screenshotAll = it
+                com.soultechnologies.soulchat.util.ScreenGuard.apply(ctx as? android.app.Activity, it)
             }
             Text(
                 stringResource(R.string.screenshots_note),
@@ -326,6 +343,31 @@ fun RecoveryScreen(onBack: () -> Unit) {
             words.forEachIndexed { i, w ->
                 Text("${i + 1}.  $w", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 3.dp))
             }
+        }
+    }
+}
+
+/** Asks Android to leave SoulChat alone; MIUI also has its own autostart list, which this opens as a fallback. */
+private fun keepRunning(ctx: android.content.Context) {
+    val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+    val asked = if (pm != null && !pm.isIgnoringBatteryOptimizations(ctx.packageName)) {
+        runCatching {
+            ctx.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + ctx.packageName)
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+    } else false
+    if (!asked) {
+        runCatching {
+            ctx.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + ctx.packageName)
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
     }
 }

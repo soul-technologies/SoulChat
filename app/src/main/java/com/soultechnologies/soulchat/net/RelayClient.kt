@@ -126,7 +126,14 @@ class RelayClient(
                     if (b != null && id.isNotEmpty()) listener.onKeys(id, b)
                 }
                 "keys-low" -> listener.onKeysLow()
-                "error" -> setState(State.OFFLINE)
+                "error" -> {
+                    // the relay refused something (rate limit, bad frame). Drop the socket and
+                    // come back on a timer; staying "offline" on a live socket stops all sending.
+                    setState(State.OFFLINE)
+                    runCatching { ws?.close(1000, "error") }
+                    ws = null
+                    scheduleRetry()
+                }
             }
         } catch (e: Exception) {
             // a malformed frame is ignored; the socket stays up

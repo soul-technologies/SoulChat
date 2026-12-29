@@ -95,19 +95,29 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 6) {
         "SELECT id, name, added_at FROM contacts WHERE id = ?", arrayOf(id)
     ).use { if (it.moveToFirst()) Contact(it.getString(0), it.getString(1), it.getLong(2)) else null }
 
+    /**
+     * One row per contact with its newest message, in a single statement.
+     * The previous version asked for every message of every contact and decrypted all of them.
+     */
     fun contacts(): List<Contact> {
+        val sql = "SELECT c.id, c.name, c.added_at, m.body, m.ts, m.kind FROM contacts c " +
+            "LEFT JOIN messages m ON m.mid = (SELECT m2.mid FROM messages m2 WHERE m2.peer = c.id ORDER BY m2.ts DESC LIMIT 1) " +
+            "ORDER BY COALESCE(m.ts, c.added_at) DESC"
         val out = ArrayList<Contact>()
-        readableDatabase.rawQuery("SELECT id, name, added_at FROM contacts ORDER BY added_at DESC", null).use { c ->
-            while (c.moveToNext()) out.add(Contact(c.getString(0), c.getString(1), c.getLong(2)))
+        readableDatabase.rawQuery(sql, null).use { c ->
+            while (c.moveToNext()) {
+                val body = if (c.isNull(3)) "" else c.getString(3)?.let { LocalCipher.decryptString(it) } ?: ""
+                out.add(
+                    Contact(
+                        c.getString(0), c.getString(1), c.getLong(2),
+                        lastText = body,
+                        lastTs = if (c.isNull(4)) 0 else c.getLong(4),
+                        lastKind = if (c.isNull(5)) "text" else c.getString(5)
+                    )
+                )
+            }
         }
-        return out.map { ct ->
-            val last = lastMessage(ct.id)
-            ct.copy(
-                lastText = last?.body ?: "",
-                lastTs = last?.ts ?: 0,
-                lastKind = last?.kind ?: "text"
-            )
-        }.sortedByDescending { it.lastTs }
+        return out
     }
 
     // ---- messages ----
@@ -250,6 +260,28 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 6) {
         val c = readableDatabase.rawQuery("SELECT emoji, mine FROM reactions WHERE mid = ?", arrayOf(mid))
         c.use { if (!it.moveToFirst()) return null; return it.getString(0) to (it.getInt(1) == 1) }
     }
+
+    /** Every reaction this phone holds, for the backup. */
+    fun allReactions(): List<Triple<String, Boolean, String>> {
+        val out = ArrayList<Triple<String, Boolean, String>>()
+        readableDatabase.rawQuery("SELECT mid, mine, emoji FROM reactions", null).use { c ->
+            while (c.moveToNext()) out.add(Triple(c.getString(0), c.getInt(1) == 1, c.getString(2)))
+        }
+        return out
+    }
+
+    /** Every scheduled message still waiting, for the backup. */
+    fun allScheduled(): List<Triple<String, String, Long>> {
+        val out = ArrayList<Triple<String, String, Long>>()
+        readableDatabase.rawQuery("SELECT mid, peer, at FROM scheduled", null).use { c ->
+            while (c.moveToNext()) out.add(Triple(c.getString(0), c.getString(1), c.getLong(2)))
+        }
+        return out
+    }
+
+    fun scheduledBody(mid: String): String = readableDatabase.rawQuery(
+        "SELECT body FROM scheduled WHERE mid = ?", arrayOf(mid)
+    ).use { if (it.moveToFirst()) it.getString(0)?.let { s -> LocalCipher.decryptString(s) } ?: "" else "" }
 
     fun deleteLocal(mid: String) {
         writableDatabase.delete("messages", "mid = ?", arrayOf(mid))

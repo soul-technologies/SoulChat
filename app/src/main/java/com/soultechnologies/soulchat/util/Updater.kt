@@ -54,12 +54,19 @@ object Updater {
                     return@Thread
                 }
                 val dir = File(ctx.filesDir, "updates").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
                 val out = File(dir, "SoulChat-$tag.apk")
                 val dl = URL(url).openConnection() as HttpURLConnection
                 dl.setRequestProperty("User-Agent", "SoulChat")
                 dl.connectTimeout = 20000
                 dl.readTimeout = 60000
                 dl.inputStream.use { input -> out.outputStream().use { o -> input.copyTo(o) } }
+                // an update only installs if it is signed by the same key as the app already on the phone
+                if (!signedLikeUs(ctx, out)) {
+                    out.delete()
+                    say(ctx.getString(R.string.update_failed))
+                    return@Thread
+                }
                 main.post {
                     say(ctx.getString(R.string.update_install))
                     install(ctx, out)
@@ -68,6 +75,25 @@ object Updater {
                 say(ctx.getString(R.string.update_failed))
             }
         }.start()
+    }
+
+    /** Same signing certificate as the installed app, or it is not ours and will not be offered. */
+    private fun signedLikeUs(ctx: Context, apk: File): Boolean = try {
+        val pm = ctx.packageManager
+        val flags = if (android.os.Build.VERSION.SDK_INT >= 28)
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
+        val mine = pm.getPackageInfo(ctx.packageName, flags)
+        val theirs = pm.getPackageArchiveInfo(apk.absolutePath, flags)
+        val a = if (android.os.Build.VERSION.SDK_INT >= 28)
+            mine.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+        else @Suppress("DEPRECATION") mine.signatures?.firstOrNull()?.toByteArray()
+        val b = if (android.os.Build.VERSION.SDK_INT >= 28)
+            theirs?.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+        else @Suppress("DEPRECATION") theirs?.signatures?.firstOrNull()?.toByteArray()
+        a != null && b != null && a.contentEquals(b)
+    } catch (e: Exception) {
+        false
     }
 
     private fun newer(tag: String, current: String): Boolean {

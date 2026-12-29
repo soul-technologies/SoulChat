@@ -14,8 +14,13 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("name", v).apply()
 
     var typingOn: Boolean
-        get() = sp.getBoolean("typing", true)
+        get() = sp.getBoolean("typing", false)
         set(v) = sp.edit().putBoolean("typing", v).apply()
+
+    /** Show the message itself in the notification. Off unless he turns it on. */
+    var notifText: Boolean
+        get() = sp.getBoolean("notifText", false)
+        set(v) = sp.edit().putBoolean("notifText", v).apply()
 
     var receiptsOn: Boolean
         get() = sp.getBoolean("receipts", true)

@@ -53,8 +53,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,13 +71,17 @@ import com.soultechnologies.soulchat.Hub
 import com.soultechnologies.soulchat.R
 import com.soultechnologies.soulchat.data.Message
 import com.soultechnologies.soulchat.util.Player
+import com.soultechnologies.soulchat.util.Thumbs
 import com.soultechnologies.soulchat.util.VoiceRecorder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val messages = remember(rev) { Hub.messages(peer) }
+    // the store decrypts every body it reads, so it is read off the drawing thread
+    val messages by produceState(initialValue = emptyList<Message>(), peer, rev) {
+        value = withContext(Dispatchers.IO) { Hub.messages(peer) }
+    }
     val typing by Hub.typingPeers.collectAsState()
     val online by Hub.online.collectAsState()
     var text by remember { mutableStateOf("") }
@@ -113,7 +120,7 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     val activity = ctx as? android.app.Activity
     DisposableEffect(peer, blocked) {
         com.soultechnologies.soulchat.util.ScreenGuard.apply(activity, blocked)
-        onDispose { com.soultechnologies.soulchat.util.ScreenGuard.apply(activity, false) }
+        onDispose { com.soultechnologies.soulchat.util.ScreenGuard.apply(activity, Hub.prefs.screenshotAll) }
     }
     var recStart by remember { mutableStateOf(0L) }
     val recorder = remember { VoiceRecorder(ctx) }
@@ -645,9 +652,10 @@ private fun Bubble(m: Message, peer: String, selecting: Boolean, picked: Boolean
                         )
                     } else when (m.kind) {
                         "image" -> {
-                            val bmp = remember(m.mid) {
-                                Hub.readMedia(m)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                            val shot by produceState<android.graphics.Bitmap?>(null, m.mid) {
+                                value = withContext(Dispatchers.IO) { Thumbs.bitmap(m.mid, Hub.readMedia(m)) }
                             }
+                            val bmp = shot
                             if (bmp != null) {
                                 Image(
                                     bitmap = bmp.asImageBitmap(),

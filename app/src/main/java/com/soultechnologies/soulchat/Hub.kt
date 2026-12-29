@@ -54,9 +54,10 @@ object Hub {
     private var relay: RelayClient? = null
     private val peerX = HashMap<String, ByteArray>()
     private val waiting = HashMap<String, MutableList<JSONObject>>()
-    private val incoming = HashMap<String, MutableMap<Int, ByteArray>>()
+    private val incoming = HashMap<String, Pair<Long, MutableMap<Int, ByteArray>>>()
     private val typingTimers = HashMap<String, Runnable>()
     private var lastTypingSent = 0L
+    @Volatile private var signalStarted = false
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
@@ -68,7 +69,15 @@ object Hub {
         db = Db(app)
         Bip39.load(app)
         identity = prefs.identity()
-        if (identity != null) runCatching { Signal.init(app) }
+        // first launch makes an EC and a Kyber-1024 key pair; that must not run on the drawing thread
+        if (identity != null && !signalStarted) {
+            signalStarted = true
+            io.execute {
+                runCatching { Signal.init(app) }
+                publishKeys()
+                flushPending()
+            }
+        }
         identity?.let {
             db.allContactsX().forEach { (id, x) -> runCatching { peerX[id] = Crypto.unb64(x) } }
         }
@@ -478,6 +487,15 @@ object Hub {
 
     /** Sends whatever is due. Called on a short tick while the app is running. */
     fun runScheduled(): Int {
+        // retry anything still pending while we are connected; the receiver ignores a repeat of
+        // the same message id, so a second attempt is safe
+        if (conn.value == RelayClient.State.ONLINE) flushPending()
+        // a transfer whose pieces stopped coming is dropped instead of sitting in memory forever.
+        // The map belongs to the io thread, so the sweep runs there too.
+        io.execute {
+            val now = System.currentTimeMillis()
+            for (mid in incoming.filterValues { (at, _) -> now - at > 120_000 }.keys.toList()) incoming.remove(mid)
+        }
         val due = db.dueScheduled(System.currentTimeMillis())
         for ((mid, peer, body) in due) {
             db.deleteScheduled(mid)
@@ -687,6 +705,7 @@ object Hub {
             put("n", total)
             put("ts", nowMs)
             if (exp > 0) put("x", exp)
+            if (Groups.isGroup(peer)) put("gid", peer)
         })
         var ok = okMeta
         for (i in 0 until total) {
@@ -752,6 +771,7 @@ object Hub {
 
     fun sendReceipts(peer: String, ids: List<String>, read: Boolean) {
         if (ids.isEmpty()) return
+        if (!prefs.receiptsOn) return
         io.execute {
             sendEnvelope(peer, JSONObject().apply {
                 put("k", if (read) "read" else "delivered")
@@ -909,15 +929,17 @@ object Hub {
                 }
             }
             "media" -> {
-                incoming[payload.getString("mid")] = HashMap()
                 val mid = payload.getString("mid")
+                incoming[mid] = System.currentTimeMillis() to HashMap()
+                val gid = payload.optString("gid").takeIf { Groups.isGroup(it) && db.group(it) != null }
+                val chat = gid ?: fromId
                 if (db.message(mid) == null) {
                     db.insert(
                         Message(
-                            mid, fromId, Message.IN, payload.optString("kind"), "",
+                            mid, chat, Message.IN, payload.optString("kind"), "",
                             MediaMeta("", payload.optString("mime"), payload.optInt("dur"), 0),
                             payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED, null, false,
-                            payload.optLong("x", 0)
+                            payload.optLong("x", 0), if (gid != null) fromId else null
                         )
                     )
                     bump()
@@ -928,9 +950,9 @@ object Hub {
                 val i = payload.getInt("i")
                 val n = payload.getInt("n")
                 val data = Crypto.unb64(payload.getString("d"))
-                val parts = incoming.getOrPut(mid) { HashMap() }
+                val parts = incoming.getOrPut(mid) { System.currentTimeMillis() to HashMap() }.second
                 parts[i] = data
-                if (parts.size == n) {
+                if (parts.size == n && (0 until n).all { parts.containsKey(it) }) {
                     incoming.remove(mid)
                     val all = java.io.ByteArrayOutputStream()
                     for (k in 0 until n) all.write(parts[k] ?: ByteArray(0))
@@ -941,13 +963,13 @@ object Hub {
                     val meta = MediaMeta(path.absolutePath, existing?.media?.mime ?: "", existing?.media?.dur ?: 0, bytes.size.toLong())
                     db.insert(
                         Message(
-                            mid, fromId, Message.IN, existing?.kind ?: "image", "",
+                            mid, existing?.peer ?: fromId, Message.IN, existing?.kind ?: "image", "",
                             meta, existing?.ts ?: System.currentTimeMillis(), Message.DELIVERED, null, false,
-                            existing?.expires ?: payload.optLong("x", 0)
+                            existing?.expires ?: payload.optLong("x", 0), existing?.sender
                         )
                     )
                     bump()
-                    notifyIncoming(fromId, if ((existing?.kind ?: "image") == "image") "📷" else "🎤")
+                    notifyIncoming(existing?.peer ?: fromId, if ((existing?.kind ?: "image") == "image") "📷" else "🎤")
                     sendReceipts(fromId, listOf(mid), false)
                 }
             }
@@ -988,7 +1010,7 @@ object Hub {
         if (foreground.get()) return
         if (prefs.isMuted(fromId)) return
         val name = db.contact(fromId)?.name ?: return
-        Notify.message(app, fromId, name, text)
+        Notify.message(app, fromId, name, text, prefs.notifText)
     }
 
     // ---------- helpers ----------

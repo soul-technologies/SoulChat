@@ -17,13 +17,13 @@ object Signal {
 
     fun ready(): Boolean = this::engine.isInitialized
 
-    fun bundle(): JSONObject = engine.bundle()
+    fun bundle(): JSONObject = if (ready()) engine.bundle() else JSONObject()
 
-    fun processBundle(peer: String, b: JSONObject): Boolean = engine.processBundle(peer, b)
+    fun processBundle(peer: String, b: JSONObject): Boolean = ready() && engine.processBundle(peer, b)
 
-    fun hasSession(peer: String): Boolean = engine.hasSession(peer)
+    fun hasSession(peer: String): Boolean = ready() && engine.hasSession(peer)
 
-    fun encrypt(peer: String, plain: ByteArray): JSONObject? = engine.encrypt(peer, plain)
+    fun encrypt(peer: String, plain: ByteArray): JSONObject? = if (ready()) engine.encrypt(peer, plain) else null
 
-    fun decrypt(peer: String, env: JSONObject): ByteArray? = engine.decrypt(peer, env)
+    fun decrypt(peer: String, env: JSONObject): ByteArray? = if (ready()) engine.decrypt(peer, env) else null
 }

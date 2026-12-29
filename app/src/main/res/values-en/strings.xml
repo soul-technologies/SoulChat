@@ -37,6 +37,11 @@
     <string name="check_updates">Check for updates</string>
     <string name="about">About</string>
     <string name="about_body">SoulChat\nEncrypted phone-to-phone chats.\n\nAHMED ADEL\nSoul Technologies</string>
+    <string name="notif_text">Show the message text in notifications</string>
+    <string name="notif_text_note">Off by default, so the notification just says "New message". Turning it on puts the text on the lock screen.</string>
+    <string name="keep_running">Keep it running in the background</string>
+    <string name="keep_running_note">Allow SoulChat to ignore battery optimisation here, and on MIUI also turn on Autostart in the app settings - otherwise messages stop arriving when the app is closed.</string>
+    <string name="notif_hidden">New message</string>
     <string name="notif_channel">Messages</string>
     <string name="notif_service">SoulChat is running</string>
     <string name="notif_service_body">Receiving messages in the background</string>

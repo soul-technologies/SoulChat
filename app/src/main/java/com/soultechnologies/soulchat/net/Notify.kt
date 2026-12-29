@@ -44,7 +44,8 @@ object Notify {
             .build()
     }
 
-    fun message(ctx: Context, peerId: String, name: String, text: String) {
+    fun message(ctx: Context, peerId: String, name: String, text: String, showText: Boolean) {
+        val shown = if (showText) text else ctx.getString(R.string.notif_hidden)
         val intent = Intent(ctx, MainActivity::class.java).apply {
             putExtra("peer", peerId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -56,9 +57,9 @@ object Notify {
         val n = NotificationCompat.Builder(ctx, CH_MESSAGES)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(name)
-            .setContentText(text)
+            .setContentText(shown)
             .setAutoCancel(true)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(shown))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(open)
             .build()

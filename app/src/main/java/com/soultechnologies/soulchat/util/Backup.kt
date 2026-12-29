@@ -41,6 +41,32 @@ object Backup {
         }
         root.put("contacts", contacts)
 
+        val groups = JSONArray()
+        for (g in Hub.db.groups()) {
+            groups.put(JSONObject().apply {
+                put("id", g.id); put("name", g.name); put("admin", g.admin)
+                put("members", JSONArray(g.members)); put("head", g.head); put("rec", g.record); put("at", g.at)
+            })
+        }
+        root.put("groups", groups)
+
+        val reactions = JSONArray()
+        for ((mid, mine, emoji) in Hub.db.allReactions()) {
+            reactions.put(JSONObject().apply { put("mid", mid); put("mine", mine); put("e", emoji) })
+        }
+        root.put("reactions", reactions)
+
+        val scheduled = JSONArray()
+        for ((mid, peer, at) in Hub.db.allScheduled()) {
+            scheduled.put(JSONObject().apply {
+                put("mid", mid); put("peer", peer); put("at", at); put("body", Hub.db.scheduledBody(mid))
+            })
+        }
+        root.put("scheduled", scheduled)
+
+        // photos and voice notes are carried only while the file stays a size a small phone can hold
+        var budget = 48L * 1024 * 1024
+        var mediaSkipped = 0
         val messages = JSONArray()
         for (m in Hub.db.allMessages()) {
             val o = JSONObject().apply {
@@ -51,15 +77,20 @@ object Backup {
             val media = m.media
             if (media != null) {
                 val bytes = Hub.readMedia(m)
-                if (bytes != null) {
+                if (bytes != null && bytes.size <= budget) {
+                    budget -= bytes.size
                     o.put("mime", media.mime)
                     o.put("dur", media.dur)
                     o.put("data", Crypto.b64(bytes))
+                } else if (bytes != null) {
+                    mediaSkipped++
                 }
             }
             messages.put(o)
         }
         root.put("messages", messages)
+
+        if (mediaSkipped > 0) root.put("mediaSkipped", mediaSkipped)
 
         val nonce = Crypto.random(12)
         val ct = Crypto.seal(key(), nonce, root.toString().toByteArray(Charsets.UTF_8), MAGIC)
@@ -82,6 +113,19 @@ object Backup {
             val c = contacts.getJSONObject(i)
             Hub.db.upsertContact(c.getString("id"), c.optString("name"), c.optString("x").takeIf { it.isNotEmpty() })
         }
+        val groups = root.optJSONArray("groups") ?: JSONArray()
+        for (i in 0 until groups.length()) {
+            val g = groups.getJSONObject(i)
+            val members = g.optJSONArray("members") ?: JSONArray()
+            Hub.db.upsertGroup(
+                com.soultechnologies.soulchat.data.Group(
+                    g.getString("id"), g.getString("name"), g.getString("admin"),
+                    (0 until members.length()).map { members.getString(it) },
+                    g.optString("head"), g.optString("rec"), g.optLong("at")
+                )
+            )
+        }
+
         var n = 0
         val messages = root.optJSONArray("messages") ?: JSONArray()
         for (i in 0 until messages.length()) {
@@ -104,6 +148,18 @@ object Backup {
             )
             n++
         }
+        val reactions = root.optJSONArray("reactions") ?: JSONArray()
+        for (i in 0 until reactions.length()) {
+            val r = reactions.getJSONObject(i)
+            Hub.db.setReaction(r.getString("mid"), r.optBoolean("mine"), r.optString("e"))
+        }
+
+        val scheduled = root.optJSONArray("scheduled") ?: JSONArray()
+        for (i in 0 until scheduled.length()) {
+            val s = scheduled.getJSONObject(i)
+            Hub.db.addScheduled(s.getString("mid"), s.getString("peer"), s.optString("body"), s.optLong("at"))
+        }
+
         Hub.bump()
         return n
     }

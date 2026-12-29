@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Hub.foreground.set(true)
+        // the app-wide switch covers every screen, not only an open chat
+        com.soultechnologies.soulchat.util.ScreenGuard.apply(this, Hub.prefs.screenshotAll)
     }
 
     override fun onPause() {
