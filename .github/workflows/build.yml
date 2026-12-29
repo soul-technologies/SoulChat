@@ -60,39 +60,51 @@ jobs:
           yes | sudo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           sudo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
       - name: Emulator proof
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-boot-timeout: 900
-          emulator-options: -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none
-          script: |
-            set -x
-            RC=0
-            chmod +x gradlew
-            adb devices
-            adb shell getprop ro.build.version.sdk || true
-            ./gradlew --no-daemon :app:assembleNormalDebug :app:assembleNormalDebugAndroidTest > build.log 2>&1 || RC=$?
-            tail -80 build.log || true
+        shell: bash
+        run: |
+          mkdir -p ci
+          exec > >(tee ci/full.log) 2>&1
+          set -x
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          RC=0
+          adb version || true
+          echo "no" | sdkmanager --install "system-images;android-29;default;x86_64" "platform-tools" "emulator" > ci/sdk.log 2>&1 || { echo "sdkmanager failed"; tail -40 ci/sdk.log; exit 1; }
+          echo "no" | avdmanager create avd -n ci29 -k "system-images;android-29;default;x86_64" -d pixel_2 --force > ci/avd.log 2>&1 || { echo "avdmanager failed"; cat ci/avd.log; exit 1; }
+          emulator -accel-check || true
+          nohup emulator -avd ci29 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none -no-metrics > ci/emulator.log 2>&1 &
+          EMU=$!
+          adb start-server || true
+          BOOT=0
+          for i in $(seq 1 120); do
+            sleep 5
+            S=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | head -1)
+            if [ "$S" = "1" ]; then BOOT=1; echo "booted after $((i*5))s"; break; fi
+            if ! kill -0 $EMU 2>/dev/null; then echo "emulator process died"; break; fi
+          done
+          if [ "$BOOT" != "1" ]; then
+            echo "EMULATOR DID NOT BOOT"
+            adb devices || true
+            tail -80 ci/emulator.log || true
+            exit 1
+          fi
+          adb devices
+          adb shell getprop ro.build.version.sdk || true
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleNormalDebug :app:assembleNormalDebugAndroidTest > ci/build.log 2>&1 || RC=$?
+          tail -40 ci/build.log || true
+          if [ "$RC" = "0" ]; then
             ls -l app/build/outputs/apk/normal/debug/ || true
-            adb install -r -t app/build/outputs/apk/normal/debug/app-normal-x86_64-debug.apk > install.log 2>&1 || echo "APP INSTALL FAILED"
-            cat install.log || true
-            adb shell pm list packages | grep -i soulchat || echo "soulchat package not listed"
-            if [ "$RC" = "0" ]; then
-              ./gradlew --no-daemon connectedNormalDebugAndroidTest --info > test.log 2>&1 || RC=$?
-            fi
-            tail -150 test.log 2>/dev/null || true
-            adb logcat -d > logcat.txt 2>&1 || true
-            adb shell pm list packages > packages.txt 2>&1 || true
-            adb shell getprop > getprop.txt 2>&1 || true
-            mkdir -p ci
-            cp logcat.txt packages.txt getprop.txt build.log install.log test.log ci/ 2>/dev/null || true
-            cp -r app/build/outputs/androidTest-results ci/ 2>/dev/null || true
-            cp -r app/build/reports/androidTests ci/reports 2>/dev/null || true
-            exit $RC
+            adb install -r -t app/build/outputs/apk/normal/debug/app-normal-x86_64-debug.apk > ci/install.log 2>&1 || echo "APP INSTALL FAILED"
+            cat ci/install.log || true
+            adb shell pm list packages | grep -i soulchat || echo "soulchat not listed"
+            ./gradlew --no-daemon connectedNormalDebugAndroidTest --info > ci/test.log 2>&1 || RC=$?
+            tail -80 ci/test.log || true
+          fi
+          adb logcat -d > ci/logcat.txt 2>&1 || true
+          adb shell getprop > ci/getprop.txt 2>&1 || true
+          cp -r app/build/outputs/androidTest-results ci/ 2>/dev/null || true
+          cp -r app/build/reports/androidTests ci/reports 2>/dev/null || true
+          exit $RC
       - name: Publish CI logs to ci-logs branch
         if: always()
         env:
