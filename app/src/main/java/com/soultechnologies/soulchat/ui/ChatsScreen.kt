@@ -142,7 +142,7 @@ fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettin
             if (visible.isEmpty()) {
                 Text(
                     stringResource(R.string.no_chats),
-                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(32.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
