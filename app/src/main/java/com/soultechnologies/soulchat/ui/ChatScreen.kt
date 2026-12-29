@@ -80,6 +80,10 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var blocked by remember(peer) { mutableStateOf(Hub.prefs.screenshotBlocked(peer)) }
     var goneHours by remember(peer) { mutableStateOf(Hub.disappearingHours(peer)) }
     var askGone by remember { mutableStateOf(false) }
+    var askMute by remember { mutableStateOf(false) }
+    var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
+    var pinned by remember(peer) { mutableStateOf(Hub.pinned(peer)) }
+    var archived by remember(peer) { mutableStateOf(Hub.archived(peer)) }
     LaunchedEffect(peer) {
         while (true) {
             Hub.sweepExpired()
@@ -158,6 +162,23 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.gone_title)) }, onClick = {
                             shotMenu = false
                             askGone = true
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(if (muted) R.string.unmute else R.string.mute)) }, onClick = {
+                            shotMenu = false
+                            if (muted) {
+                                Hub.setMute(peer, 0)
+                                muted = false
+                            } else askMute = true
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(if (pinned) R.string.unpin else R.string.pin)) }, onClick = {
+                            shotMenu = false
+                            pinned = !pinned
+                            Hub.setPinned(peer, pinned)
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(if (archived) R.string.unarchive else R.string.archive)) }, onClick = {
+                            shotMenu = false
+                            archived = !archived
+                            Hub.setArchived(peer, archived)
                         })
                     }
                 },
@@ -252,6 +273,17 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
         }
     }
 
+    if (askMute) {
+        MuteDialog(
+            onPick = { until ->
+                Hub.setMute(peer, until)
+                muted = Hub.isMuted(peer)
+                askMute = false
+            },
+            onDismiss = { askMute = false }
+        )
+    }
+
     if (askGone) {
         DisappearingDialog(
             hours = goneHours,
@@ -263,6 +295,34 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
             onDismiss = { askGone = false }
         )
     }
+}
+
+@Composable
+private fun MuteDialog(onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    val hour = 3_600_000L
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.mute_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.mute_note))
+                Spacer(Modifier.height(8.dp))
+                listOf(
+                    0L to R.string.mute_off,
+                    System.currentTimeMillis() + hour to R.string.hours_1,
+                    System.currentTimeMillis() + 2 * hour to R.string.mute_2h,
+                    System.currentTimeMillis() + 8 * hour to R.string.mute_8h,
+                    System.currentTimeMillis() + 10 * 24 * hour to R.string.mute_10d,
+                    -1L to R.string.mute_forever
+                ).forEach { (until, label) ->
+                    TextButton(onClick = { onPick(until) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(label))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_label)) } }
+    )
 }
 
 @Composable

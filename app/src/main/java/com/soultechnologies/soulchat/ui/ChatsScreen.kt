@@ -15,20 +15,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +50,17 @@ import com.soultechnologies.soulchat.net.RelayClient
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
-    val contacts = remember(rev) { Hub.contacts() }
+    val contacts = remember(rev) {
+        Hub.contacts().sortedWith(
+            compareByDescending<Contact> { Hub.pinned(it.id) }.thenByDescending { it.lastTs }
+        )
+    }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var showArchived by remember { mutableStateOf(false) }
+    val archivedCount = remember(rev) { contacts.count { Hub.archived(it.id) } }
+    val visible = contacts.filter { showArchived || !Hub.archived(it.id) }
+    val found = remember(query, rev) { if (query.isBlank()) emptyList() else Hub.search(query) }
     val online by Hub.online.collectAsState()
     val conn by Hub.conn.collectAsState()
 
@@ -67,6 +82,9 @@ fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettin
                     }
                 },
                 actions = {
+                    IconButton(onClick = { searching = !searching; query = "" }) {
+                        Icon(Icons.Default.Search, contentDescription = null)
+                    }
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = null) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -81,8 +99,47 @@ fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettin
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            if (contacts.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            if (searching) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.search_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+            if (query.isNotBlank()) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(found, key = { it.first + it.third }) { hit ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable { onOpen(hit.first) }
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Text(Hub.contactName(hit.first), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                hit.second,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                    }
+                    if (found.isEmpty()) {
+                        item { Text(stringResource(R.string.search_none), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+                return@Column
+            }
+            if (archivedCount > 0) {
+                TextButton(onClick = { showArchived = !showArchived }, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        if (showArchived) stringResource(R.string.hide_archived)
+                        else stringResource(R.string.show_archived, archivedCount)
+                    )
+                }
+            }
+            if (visible.isEmpty()) {
                 Text(
                     stringResource(R.string.no_chats),
                     modifier = Modifier.align(Alignment.Center).padding(32.dp),
@@ -90,7 +147,7 @@ fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettin
                 )
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(contacts, key = { it.id }) { c ->
+                    items(visible, key = { it.id }) { c ->
                         ContactRow(c, online.contains(c.id)) { onOpen(c.id) }
                     }
                 }

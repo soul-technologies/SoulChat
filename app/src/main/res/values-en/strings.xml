@@ -91,4 +91,21 @@
     <string name="gone_title">Disappearing messages</string>
     <string name="gone_note">Choose how long new messages in this chat last. Messages already sent are not affected, and the other side removes them at the same time.</string>
     <string name="gone_off">Off</string>
+    <string name="mute">Mute notifications</string>
+    <string name="unmute">Unmute</string>
+    <string name="mute_title">Mute notifications</string>
+    <string name="mute_note">Messages still arrive; the phone just stays quiet.</string>
+    <string name="mute_off">Unmute</string>
+    <string name="mute_2h">2 hours</string>
+    <string name="mute_8h">8 hours</string>
+    <string name="mute_10d">10 days</string>
+    <string name="mute_forever">Until I lift it</string>
+    <string name="pin">Pin chat</string>
+    <string name="unpin">Unpin chat</string>
+    <string name="archive">Archive chat</string>
+    <string name="unarchive">Unarchive chat</string>
+    <string name="search_hint">Search messages</string>
+    <string name="search_none">Nothing found</string>
+    <string name="show_archived">Archived (%1$d)</string>
+    <string name="hide_archived">Hide archived</string>
 </resources>

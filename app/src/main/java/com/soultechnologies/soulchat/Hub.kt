@@ -244,6 +244,25 @@ object Hub {
 
     fun reaction(mid: String): Pair<String, Boolean>? = db.reaction(mid)
 
+    /** Text search across every message this phone holds. Bodies are sealed on disk, so this decrypts them in memory. */
+    fun search(query: String): List<Triple<String, String, Long>> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        return db.allMessages()
+            .filter { !it.deleted && it.body.contains(q, ignoreCase = true) }
+            .sortedByDescending { it.ts }
+            .take(60)
+            .map { Triple(it.peer, it.body, it.ts) }
+    }
+
+    fun muteUntil(peer: String): Long = prefs.muteUntil(peer)
+    fun setMute(peer: String, until: Long) { prefs.setMuteUntil(peer, until); bump() }
+    fun isMuted(peer: String): Boolean = prefs.isMuted(peer)
+    fun pinned(peer: String): Boolean = prefs.pinned(peer)
+    fun setPinned(peer: String, v: Boolean) { prefs.setPinned(peer, v); bump() }
+    fun archived(peer: String): Boolean = prefs.archived(peer)
+    fun setArchived(peer: String, v: Boolean) { prefs.setArchived(peer, v); bump() }
+
     fun publishKeys() {
         val r = relay ?: return
         runCatching { r.publishKeys(Signal.bundle()) }
@@ -507,6 +526,7 @@ object Hub {
 
     private fun notifyIncoming(fromId: String, text: String) {
         if (foreground.get()) return
+        if (prefs.isMuted(fromId)) return
         val name = db.contact(fromId)?.name ?: return
         Notify.message(app, fromId, name, text)
     }

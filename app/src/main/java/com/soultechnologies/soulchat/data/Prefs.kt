@@ -78,6 +78,24 @@ class Prefs(ctx: Context) {
         sp.edit().apply { if (hours <= 0) remove("gone:$peer") else putInt("gone:$peer", hours) }.apply()
     }
 
+    /** Muted until this moment; -1 means until he lifts it. 0 = not muted. */
+    fun muteUntil(peer: String): Long = sp.getLong("mute:$peer", 0)
+
+    fun setMuteUntil(peer: String, until: Long) {
+        sp.edit().apply { if (until <= 0) remove("mute:$peer") else putLong("mute:$peer", until) }.apply()
+    }
+
+    fun isMuted(peer: String): Boolean {
+        val until = muteUntil(peer)
+        return until == -1L || until > System.currentTimeMillis()
+    }
+
+    fun pinned(peer: String): Boolean = sp.getBoolean("pin:$peer", false)
+    fun setPinned(peer: String, v: Boolean) { sp.edit().putBoolean("pin:$peer", v).apply() }
+
+    fun archived(peer: String): Boolean = sp.getBoolean("arch:$peer", false)
+    fun setArchived(peer: String, v: Boolean) { sp.edit().putBoolean("arch:$peer", v).apply() }
+
     companion object {
         // His own relay, deployed 29 Dec 2026; Settings still shows it and lets him change it.
         const val DEFAULT_RELAY = "wss://soulchat-relay.ganzouri313.workers.dev/ws"

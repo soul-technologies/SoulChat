@@ -91,4 +91,21 @@
     <string name="gone_title">الرسائل المختفية</string>
     <string name="gone_note">اختار مدة تختفي بعدها الرسائل الجديدة في المحادثة دي. اللي اتبعت قبل كده مش هيتأثر، والطرف التاني بيختفي عنده بنفس المدة.</string>
     <string name="gone_off">مقفولة</string>
+    <string name="mute">كتم الإشعارات</string>
+    <string name="unmute">إلغاء الكتم</string>
+    <string name="mute_title">كتم الإشعارات</string>
+    <string name="mute_note">هتفضل الرسائل بتوصل، بس من غير ما التليفون يرن.</string>
+    <string name="mute_off">إلغاء الكتم</string>
+    <string name="mute_2h">ساعتين</string>
+    <string name="mute_8h">8 ساعات</string>
+    <string name="mute_10d">10 أيام</string>
+    <string name="mute_forever">لحد ما أشيله</string>
+    <string name="pin">تثبيت المحادثة</string>
+    <string name="unpin">إلغاء التثبيت</string>
+    <string name="archive">أرشفة المحادثة</string>
+    <string name="unarchive">إلغاء الأرشفة</string>
+    <string name="search_hint">دوّر في الرسائل</string>
+    <string name="search_none">مفيش نتايج</string>
+    <string name="show_archived">المؤرشفة (%1$d)</string>
+    <string name="hide_archived">إخفاء المؤرشفة</string>
 </resources>
