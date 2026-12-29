@@ -64,6 +64,7 @@ jobs:
         run: |
           mkdir -p ci
           exec > >(tee ci/full.log) 2>&1
+          set +e
           set -x
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           RC=0
@@ -78,10 +79,11 @@ jobs:
           nohup emulator -avd ci29 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none -no-metrics > ci/emulator.log 2>&1 &
           EMU=$!
           adb start-server || true
+          adb wait-for-device || true
           BOOT=0
           for i in $(seq 1 120); do
             sleep 5
-            S=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | head -1)
+            S=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | head -1 || true)
             if [ "$S" = "1" ]; then BOOT=1; echo "booted after $((i*5))s"; break; fi
             if ! kill -0 $EMU 2>/dev/null; then echo "emulator process died"; break; fi
           done
