@@ -366,6 +366,70 @@ object Hub {
         }
     }
 
+    // ---------- live location ----------
+
+    private var livePeer: String? = null
+    private var liveMid: String? = null
+    private var liveUntil: Long = 0
+    private var liveTask: java.util.concurrent.ScheduledFuture<*>? = null
+
+    /** Shares where he is for as long as he chose. Every update is its own sealed envelope. */
+    fun startLiveLocation(peer: String, minutes: Int) {
+        stopLiveLocation()
+        val mid = Crypto.b64(Crypto.random(12))
+        livePeer = peer
+        liveMid = mid
+        liveUntil = System.currentTimeMillis() + minutes * 60_000L
+        pushLocation()
+        liveTask = ticker?.scheduleWithFixedDelay({ runCatching { pushLocation() } }, 60, 60, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    fun stopLiveLocation() {
+        liveTask?.cancel(false)
+        liveTask = null
+        val mid = liveMid ?: return
+        val peer = livePeer ?: return
+        livePeer = null
+        liveMid = null
+        liveUntil = 0
+        io.execute {
+            val payload = JSONObject().apply { put("k", "loc"); put("mid", mid); put("stop", true) }
+            if (Groups.isGroup(peer)) sendToGroup(peer, payload) else sendEnvelope(peer, payload)
+        }
+    }
+
+    fun sharingLocationWith(): String? = livePeer
+
+    private fun pushLocation() {
+        val peer = livePeer ?: return
+        val mid = liveMid ?: return
+        if (System.currentTimeMillis() > liveUntil) { stopLiveLocation(); return }
+        val lm = app.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager ?: return
+        val loc = runCatching {
+            lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+        }.getOrNull() ?: return
+        val body = JSONObject().apply {
+            put("lat", loc.latitude); put("lon", loc.longitude); put("until", liveUntil)
+        }.toString()
+        val existing = db.message(mid)
+        if (existing == null) {
+            db.insert(Message(mid, peer, Message.OUT, "loc", body, null, System.currentTimeMillis(), Message.PENDING, null, false, 0))
+        } else {
+            db.insert(existing.copy(body = body))
+        }
+        bump()
+        io.execute {
+            val payload = JSONObject().apply {
+                put("k", "loc"); put("mid", mid); put("lat", loc.latitude); put("lon", loc.longitude); put("until", liveUntil)
+                if (Groups.isGroup(peer)) put("gid", peer)
+            }
+            val ok = if (Groups.isGroup(peer)) sendToGroup(peer, payload) else sendEnvelope(peer, payload)
+            db.setState(mid, if (ok) Message.SENT else Message.PENDING)
+            bump()
+        }
+    }
+
     // ---------- contact cards ----------
 
     /** Sends someone's card: name, id and their key, so the other side can add them without a QR. */
@@ -737,6 +801,32 @@ object Hub {
                     bump()
                     notifyIncoming(chat, payload.optString("b"))
                 }
+                sendReceipts(fromId, listOf(mid), false)
+            }
+            "loc" -> {
+                val mid = payload.getString("mid")
+                val gid = payload.optString("gid").takeIf { Groups.isGroup(it) && db.group(it) != null }
+                val chat = gid ?: fromId
+                val body = if (payload.optBoolean("stop", false)) {
+                    JSONObject().apply { put("stop", true) }.toString()
+                } else {
+                    JSONObject().apply {
+                        put("lat", payload.optDouble("lat")); put("lon", payload.optDouble("lon")); put("until", payload.optLong("until"))
+                    }.toString()
+                }
+                val existing = db.message(mid)
+                if (existing == null) {
+                    db.insert(
+                        Message(
+                            mid, chat, Message.IN, "loc", body, null,
+                            System.currentTimeMillis(), Message.DELIVERED, null, false, 0,
+                            if (gid != null) fromId else null
+                        )
+                    )
+                } else {
+                    db.insert(existing.copy(body = body))
+                }
+                bump()
                 sendReceipts(fromId, listOf(mid), false)
             }
             "contact" -> {

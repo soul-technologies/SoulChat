@@ -136,4 +136,11 @@
     <string name="schedule_1w">In a week</string>
     <string name="share_contact">Share a contact</string>
     <string name="contact_card">Contact card</string>
+    <string name="live_title">Share live location</string>
+    <string name="live_note">Your location is shared with this chat for as long as you choose, and you can stop it at any moment.</string>
+    <string name="live_15m">15 minutes</string>
+    <string name="live_8h">8 hours</string>
+    <string name="live_sharing">Live location, %1$d minutes left</string>
+    <string name="live_stopped">Sharing stopped</string>
+    <string name="live_open">Open on the map</string>
 </resources>

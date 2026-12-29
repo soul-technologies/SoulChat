@@ -94,6 +94,11 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var askPoll by remember { mutableStateOf(false) }
     var askWhen by remember { mutableStateOf(false) }
     var askContact by remember { mutableStateOf(false) }
+    var askLoc by remember { mutableStateOf(false) }
+    var sharing by remember(peer) { mutableStateOf(Hub.sharingLocationWith() == peer) }
+    val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) askLoc = true
+    }
     var pollQ by remember { mutableStateOf("") }
     var pollOpts by remember { mutableStateOf(listOf("", "")) }
     var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
@@ -276,6 +281,16 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                         Text("👤", style = MaterialTheme.typography.titleLarge)
                     }
                     IconButton(onClick = {
+                        if (sharing) {
+                            Hub.stopLiveLocation()
+                            sharing = false
+                        } else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                            askLoc = true
+                        } else locPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    }) {
+                        Text(if (sharing) "🛑" else "📍", style = MaterialTheme.typography.titleLarge)
+                    }
+                    IconButton(onClick = {
                         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO)
                             == PackageManager.PERMISSION_GRANTED
                         ) {
@@ -364,6 +379,26 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.send)) }
             },
             dismissButton = { TextButton(onClick = { forwardMid = null }) { Text(stringResource(R.string.cancel_label)) } }
+        )
+    }
+
+    if (askLoc) {
+        AlertDialog(
+            onDismissRequest = { askLoc = false },
+            title = { Text(stringResource(R.string.live_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.live_note))
+                    listOf(15 to R.string.live_15m, 60 to R.string.hours_1, 480 to R.string.live_8h).forEach { (mins, label) ->
+                        TextButton(onClick = {
+                            Hub.startLiveLocation(peer, mins)
+                            sharing = true
+                            askLoc = false
+                        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { askLoc = false }) { Text(stringResource(R.string.cancel_label)) } }
         )
     }
 
@@ -620,6 +655,22 @@ private fun Bubble(m: Message, peer: String, selecting: Boolean, picked: Boolean
                                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).size(220.dp)
                                 )
                             } else Text(stringResource(R.string.photo))
+                        }
+                        "loc" -> {
+                            val o = remember(m.body) { runCatching { org.json.JSONObject(m.body) }.getOrNull() }
+                            if (o != null && o.optBoolean("stop", false)) {
+                                Text(stringResource(R.string.live_stopped), style = MaterialTheme.typography.bodyMedium)
+                            } else if (o != null) {
+                                val lat = o.optDouble("lat")
+                                val lon = o.optDouble("lon")
+                                val until = o.optLong("until")
+                                val left = ((until - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0)
+                                Text(stringResource(R.string.live_sharing, left), style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = {
+                                    val uri = android.net.Uri.parse("geo:$lat,$lon?q=$lat,$lon")
+                                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+                                }) { Text(stringResource(R.string.live_open)) }
+                            }
                         }
                         "contact" -> {
                             val card = remember(m.body) { runCatching { org.json.JSONObject(m.body) }.getOrNull() }
