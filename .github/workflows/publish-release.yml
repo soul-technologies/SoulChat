@@ -1,0 +1,75 @@
+name: publish-release
+
+# One-off: attaches the two signed 1.0.1 APKs to the v1.0.1 release.
+# Manual only. Deleted from the repo once the release is verified.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the split APKs
+        run: |
+          set -euo pipefail
+          mkdir -p parts
+          python3 -m pip install --quiet --disable-pip-version-check gdown
+          get() { python3 -m gdown "$1" -O "parts/$2" --quiet; }
+          get 1Zkq6PUeQqWCH0v1GNhcVaaFdCGVs9_rH plain.0
+          get 16vda1kW2tIA7COxkWNbDCOcI9bcbdXCq plain.1
+          get 1DXChTlqk6CLZ-oQq8dV4vNG01fi9qlKY plain.2
+          get 1qz4yWs2CmbXq-BHRs-4lQcsRR-N6Olmb plain.3
+          get 1xIJxdgJQ35RirMYfm3Y8Jhczb03YT-22 plain.4
+          get 1wh8lfJVVTWI0wB7kq3cv_1irz7RqL01H owner.0
+          get 1-RsGOJBCfVTPjpgKTmaW-VltDtBHfRdL owner.1
+          get 1sLBLTXEUyulWQfk3lwNmpQbErBVFncTw owner.2
+          get 1Oqf9x_YEblS42LPQtub4-Vp1CmSotOgh owner.3
+          get 1ET887eZgsdJunRgtuWW56BQJHfBk52tc owner.4
+          ls -l parts
+
+      - name: Rebuild and verify the APKs
+        run: |
+          set -euo pipefail
+          cat parts/plain.0 parts/plain.1 parts/plain.2 parts/plain.3 parts/plain.4 > SoulChat-1.0.1.apk
+          cat parts/owner.0 parts/owner.1 parts/owner.2 parts/owner.3 parts/owner.4 > SoulChat-1.0.1-owner.apk
+          test "$(stat -c %s SoulChat-1.0.1.apk)" = "85265541"
+          test "$(stat -c %s SoulChat-1.0.1-owner.apk)" = "85265553"
+          echo "ef05bc7b69fac43f164bac5e1882cb6de278c518a82181e9b046551ed38335a6  SoulChat-1.0.1.apk" | sha256sum -c -
+          echo "42382c8ff011744e8c8fd523c9c4c9fd7d1c1f7a3159290c70f92b4095faeb64  SoulChat-1.0.1-owner.apk" | sha256sum -c -
+
+      - name: Publish v1.0.1 with both assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          SoulChat 1.0.1
+
+          إصلاحات وسرعة واستقرار:
+          - التطبيق بقى أسرع بكتير في فتح المحادثات والبحث، ومش بيهنّج مع الصور الكتير.
+          - صور ورسايل صوتية في الجروبات بقت توصل للجروب صح.
+          - الرسايل والصور اللي مش بتوصل بقت بتحاول تاني بدل ما تفضل معلقة.
+          - التطبيق بيرجع يتصل لوحده لو النت قطع أو السيرفر رفض.
+          - زرار "خلي التطبيق شغال في الخلفية" عشان شاومي ما تقفلوش.
+          - النسخة الاحتياطية بقت تشيل الجروبات والتفاعلات والرسايل المجدولة، ومش بتقع مع الصور الكبيرة.
+          - إعداد "إظهار علامات القراءة" بقى شغال فعلاً، ومؤشر "بيكتب" مقفول في الأول.
+          - الإشعار بيقول "رسالة جديدة" بس، وتقدر تظهر النص من الإعدادات.
+          - التحديث بيتأكد إن الملف متوقّع بنفس المفتاح قبل ما يفتحه.
+
+          الملفات:
+          - SoulChat-1.0.1.apk — النسخة العادية (arm64-v8a)
+          - SoulChat-1.0.1-owner.apk — نسخة المالك (arm64-v8a)
+          NOTES
+          if gh release view v1.0.1 >/dev/null 2>&1; then
+            gh release upload v1.0.1 SoulChat-1.0.1.apk SoulChat-1.0.1-owner.apk --clobber
+          else
+            gh release create v1.0.1 --target main --title "SoulChat 1.0.1" --notes-file notes.md \
+              SoulChat-1.0.1.apk SoulChat-1.0.1-owner.apk
+          fi
+          gh release view v1.0.1 --json tagName,assets
