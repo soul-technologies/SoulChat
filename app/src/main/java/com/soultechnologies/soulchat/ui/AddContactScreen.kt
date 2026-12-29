@@ -135,7 +135,10 @@ fun AddContactScreen(prefill: String?, onBack: () -> Unit, onAdded: (String) -> 
             Button(onClick = {
                 if (Hub.addContactFromLink(code)) {
                     Hub.parseInvite(code)?.let { onAdded(it.first) }
-                } else error = true
+                } else {
+                    val gid = Hub.addGroupFromLink(code)
+                    if (gid != null) onAdded(gid) else error = true
+                }
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_label)) }
             if (error) {
                 Text(

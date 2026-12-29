@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +83,7 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var goneHours by remember(peer) { mutableStateOf(Hub.disappearingHours(peer)) }
     var askGone by remember { mutableStateOf(false) }
     var askMute by remember { mutableStateOf(false) }
+    var groupPick by remember { mutableStateOf(0) }   // 1 = add, 2 = remove
     var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
     var pinned by remember(peer) { mutableStateOf(Hub.pinned(peer)) }
     var archived by remember(peer) { mutableStateOf(Hub.archived(peer)) }
@@ -180,6 +183,26 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                             archived = !archived
                             Hub.setArchived(peer, archived)
                         })
+                        if (com.soultechnologies.soulchat.net.Groups.isGroup(peer)) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.group_invite)) }, onClick = {
+                                shotMenu = false
+                                Hub.groupInviteLink(peer)?.let { link ->
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, link)
+                                    }
+                                    ctx.startActivity(android.content.Intent.createChooser(send, null))
+                                }
+                            })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.group_add)) }, onClick = {
+                                shotMenu = false
+                                groupPick = 1
+                            })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.group_remove)) }, onClick = {
+                                shotMenu = false
+                                groupPick = 2
+                            })
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -271,6 +294,31 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 )
             }
         }
+    }
+
+    if (groupPick != 0) {
+        val g = Hub.group(peer)
+        val me = Hub.myId()
+        val choices = if (groupPick == 1)
+            Hub.contacts().filter { c -> g?.members?.contains(c.id) != true }
+        else
+            (g?.members ?: emptyList()).filter { it != me }.map { id -> com.soultechnologies.soulchat.data.Contact(id, Hub.contactName(id), 0) }
+        AlertDialog(
+            onDismissRequest = { groupPick = 0 },
+            title = { Text(stringResource(if (groupPick == 1) R.string.group_add else R.string.group_remove)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (choices.isEmpty()) Text(stringResource(R.string.group_nobody))
+                    choices.forEach { c ->
+                        TextButton(onClick = {
+                            if (groupPick == 1) Hub.addGroupMember(peer, c.id) else Hub.removeGroupMember(peer, c.id)
+                            groupPick = 0
+                        }, modifier = Modifier.fillMaxWidth()) { Text(c.name) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { groupPick = 0 }) { Text(stringResource(R.string.cancel_label)) } }
+        )
     }
 
     if (askMute) {

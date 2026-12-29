@@ -112,4 +112,8 @@
     <string name="group_name">اسم المجموعة</string>
     <string name="group_members">مين معاك</string>
     <string name="create_label">إنشاء</string>
+    <string name="group_invite">مشاركة دعوة المجموعة</string>
+    <string name="group_add">إضافة عضو</string>
+    <string name="group_remove">إزالة عضو</string>
+    <string name="group_nobody">مفيش حد متاح</string>
 </resources>

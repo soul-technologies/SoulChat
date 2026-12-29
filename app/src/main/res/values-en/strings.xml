@@ -112,4 +112,8 @@
     <string name="group_name">Group name</string>
     <string name="group_members">Who is in it</string>
     <string name="create_label">Create</string>
+    <string name="group_invite">Share group invite</string>
+    <string name="group_add">Add member</string>
+    <string name="group_remove">Remove member</string>
+    <string name="group_nobody">Nobody available</string>
 </resources>

@@ -235,6 +235,76 @@ object Hub {
         return gid
     }
 
+    /** The link that lets someone ask to join: the group, its name and the signed head of its ledger. */
+    fun groupInviteLink(gid: String): String? {
+        val g = db.group(gid) ?: return null
+        val record = runCatching { JSONObject(g.record) }.getOrNull() ?: return null
+        val blob = JSONObject().apply {
+            put("gid", g.id)
+            put("n", g.name)
+            put("rec", record.getJSONObject("rec"))
+            put("sig", record.getString("sig"))
+        }
+        return "soulchat://group?g=" + java.net.URLEncoder.encode(Crypto.b64Std(blob.toString().toByteArray()), "UTF-8")
+    }
+
+    /** Someone else's group link: verify it, keep the group locally, and ask the admin to add this phone. */
+    fun addGroupFromLink(link: String): String? {
+        val me = identity ?: return null
+        val raw = link.trim().substringAfter("g=", "")
+        if (raw.isEmpty()) return null
+        val blob = runCatching { JSONObject(String(android.util.Base64.decode(raw, android.util.Base64.DEFAULT))) }.getOrNull() ?: return null
+        val record = JSONObject().apply {
+            put("rec", blob.getJSONObject("rec"))
+            put("sig", blob.getString("sig"))
+        }
+        if (!Groups.verify(record)) return null
+        val rec = record.getJSONObject("rec")
+        val gid = rec.getString("gid")
+        if (Groups.members(rec).contains(me.id)) return null
+        db.upsertGroup(
+            Group(gid, blob.optString("n", rec.getString("name")), rec.getString("by"), Groups.members(rec), Groups.hash(record), record.toString(), rec.getLong("at"))
+        )
+        val payload = JSONObject().apply {
+            put("k", "grpjoin")
+            put("gid", gid)
+            put("me", me.id)
+            put("n", prefs.name)
+        }
+        io.execute { sendEnvelope(rec.getString("by"), payload) }
+        bump()
+        return gid
+    }
+
+    /** Admin only: append a signed record that adds someone, then hand every member the new ledger. */
+    fun addGroupMember(gid: String, id: String): Boolean {
+        val me = identity ?: return false
+        val g = db.group(gid) ?: return false
+        if (g.admin != me.id || g.members.contains(id)) return false
+        val members = g.members + id
+        val record = Groups.record(gid, me, g.name, members, g.head, "add")
+        return storeAndSpread(g, record, members)
+    }
+
+    /** Admin only: remove someone. Their copies simply stop; the ledger records it. */
+    fun removeGroupMember(gid: String, id: String): Boolean {
+        val me = identity ?: return false
+        val g = db.group(gid) ?: return false
+        if (g.admin != me.id || !g.members.contains(id) || id == me.id) return false
+        val members = g.members - id
+        if (members.isEmpty()) return false
+        val record = Groups.record(gid, me, g.name, members, g.head, "remove")
+        return storeAndSpread(g, record, members)
+    }
+
+    private fun storeAndSpread(g: Group, record: JSONObject, members: List<String>): Boolean {
+        db.upsertGroup(g.copy(members = members, head = Groups.hash(record), record = record.toString(), at = System.currentTimeMillis()))
+        val payload = JSONObject(record.toString()).put("k", "grp")
+        io.execute { for (m in members) if (m != myId()) sendEnvelope(m, payload) }
+        bump()
+        return true
+    }
+
     private fun sendToGroup(gid: String, payload: JSONObject): Boolean {
         val g = db.group(gid) ?: return false
         var ok = true
@@ -484,6 +554,16 @@ object Hub {
                     notifyIncoming(chat, payload.optString("b"))
                 }
                 sendReceipts(fromId, listOf(mid), false)
+            }
+            "grpjoin" -> {
+                val gid = payload.optString("gid")
+                val who = payload.optString("me")
+                val me = identity
+                val g = db.group(gid)
+                if (me != null && g != null && g.admin == me.id && Identity.isValidId(who)) {
+                    if (db.contact(who) == null) db.upsertContact(who, payload.optString("n").ifBlank { who.take(8) }, "")
+                    addGroupMember(gid, who)
+                }
             }
             "grp" -> {
                 if (Groups.verify(payload)) {
