@@ -12,6 +12,7 @@ class SoulChatApp : Application() {
         Hub.init(this)
         Notify.channels(this)
         if (Hub.hasAccount) {
+            Thread { runCatching { Hub.runAutoDelete() } }.start()
             runCatching {
                 ContextCompat.startForegroundService(this, Intent(this, RelayService::class.java))
             }

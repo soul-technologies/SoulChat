@@ -70,4 +70,22 @@
     <string name="backup_done">Backup saved</string>
     <string name="backup_restored">Restored %1$d messages</string>
     <string name="backup_failed">That file cannot be opened</string>
+    <string name="privacy_title">Privacy</string>
+    <string name="screenshots_all">Block screenshots in all chats</string>
+    <string name="screenshots_note">This blocks capture inside the app only, not a second phone photographing the screen. Each chat can also choose for itself, from the chat menu.</string>
+    <string name="screenshots_this_chat">Screenshots in this chat</string>
+    <string name="shots_follow">Follow settings</string>
+    <string name="shots_block">Always block</string>
+    <string name="shots_allow">Always allow</string>
+    <string name="auto_delete_title">Delete old messages</string>
+    <string name="auto_delete_note">Off until you turn it on and choose the period. Only messages older than the period you pick are removed.</string>
+    <string name="auto_delete_keep">Delete older than</string>
+    <string name="auto_delete_custom">Another period, in hours</string>
+    <string name="auto_delete_confirm">Everything older than %1$s will be deleted without asking again. You can turn it off whenever you like.</string>
+    <string name="hours_1">1 hour</string>
+    <string name="hours_24">24 hours</string>
+    <string name="days_7">7 days</string>
+    <string name="days_30">30 days</string>
+    <string name="turn_on">Turn it on</string>
+    <string name="cancel_label">Cancel</string>
 </resources>

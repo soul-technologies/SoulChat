@@ -39,6 +39,38 @@ class Prefs(ctx: Context) {
 
     fun wipe() = sp.edit().clear().apply()
 
+
+    // ---- privacy, his rules: off by default, every duration his to set ----
+
+    /** Whole-app switch. Off unless he turns it on. */
+    var screenshotAll: Boolean
+        get() = sp.getBoolean("shotAll", false)
+        set(v) = sp.edit().putBoolean("shotAll", v).apply()
+
+    /** A single chat's override: null means follow the app-wide switch. */
+    fun screenshotOverride(peer: String): Boolean? = when (sp.getString("shot:$peer", null)) {
+        "on" -> true
+        "off" -> false
+        else -> null
+    }
+
+    fun setScreenshotOverride(peer: String, value: Boolean?) {
+        sp.edit().apply {
+            if (value == null) remove("shot:$peer") else putString("shot:$peer", if (value) "on" else "off")
+        }.apply()
+    }
+
+    fun screenshotBlocked(peer: String): Boolean = screenshotOverride(peer) ?: screenshotAll
+
+    /** Automatic deletion of old messages. Off until he turns it on and picks the period. */
+    var autoDeleteOn: Boolean
+        get() = sp.getBoolean("autoDelOn", false)
+        set(v) = sp.edit().putBoolean("autoDelOn", v).apply()
+
+    var autoDeleteHours: Int
+        get() = sp.getInt("autoDelHours", 720)
+        set(v) = sp.edit().putInt("autoDelHours", v).apply()
+
     companion object {
         // His own relay, deployed 29 Dec 2026; Settings still shows it and lets him change it.
         const val DEFAULT_RELAY = "wss://soulchat-relay.ganzouri313.workers.dev/ws"

@@ -41,6 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -73,6 +75,13 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<Message?>(null) }
     var recording by remember { mutableStateOf(false) }
+    var shotMenu by remember { mutableStateOf(false) }
+    var blocked by remember(peer) { mutableStateOf(Hub.prefs.screenshotBlocked(peer)) }
+    val activity = ctx as? android.app.Activity
+    DisposableEffect(peer, blocked) {
+        com.soultechnologies.soulchat.util.ScreenGuard.apply(activity, blocked)
+        onDispose { com.soultechnologies.soulchat.util.ScreenGuard.apply(activity, false) }
+    }
     var recStart by remember { mutableStateOf(0L) }
     val recorder = remember { VoiceRecorder(ctx) }
 
@@ -109,6 +118,34 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { shotMenu = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = null)
+                    }
+                    DropdownMenu(expanded = shotMenu, onDismissRequest = { shotMenu = false }) {
+                        Text(
+                            stringResource(R.string.screenshots_this_chat),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                        DropdownMenuItem(text = { Text(stringResource(R.string.shots_follow)) }, onClick = {
+                            shotMenu = false
+                            Hub.prefs.setScreenshotOverride(peer, null)
+                            blocked = Hub.prefs.screenshotBlocked(peer)
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.shots_block)) }, onClick = {
+                            shotMenu = false
+                            Hub.prefs.setScreenshotOverride(peer, true)
+                            blocked = Hub.prefs.screenshotBlocked(peer)
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.shots_allow)) }, onClick = {
+                            shotMenu = false
+                            Hub.prefs.setScreenshotOverride(peer, false)
+                            blocked = Hub.prefs.screenshotBlocked(peer)
+                        })
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)

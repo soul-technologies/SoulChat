@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +52,10 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
     var receipts by remember { mutableStateOf(Hub.prefs.receiptsOn) }
     var relay by remember { mutableStateOf(Hub.prefs.relayUrl) }
     var status by remember { mutableStateOf<String?>(null) }
+    var shotsAll by remember { mutableStateOf(Hub.prefs.screenshotAll) }
+    var autoDel by remember { mutableStateOf(Hub.prefs.autoDeleteOn) }
+    var autoHours by remember { mutableStateOf(Hub.prefs.autoDeleteHours) }
+    var askAuto by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
     val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -112,6 +117,55 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
             HorizontalDivider()
             ToggleRow(stringResource(R.string.typing_on), typing) { typing = it; Hub.prefs.typingOn = it }
             ToggleRow(stringResource(R.string.read_receipts), receipts) { receipts = it; Hub.prefs.receiptsOn = it }
+
+            HorizontalDivider()
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)
+            ToggleRow(stringResource(R.string.screenshots_all), shotsAll) {
+                shotsAll = it
+                Hub.prefs.screenshotAll = it
+            }
+            Text(
+                stringResource(R.string.screenshots_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.height(8.dp))
+            ToggleRow(stringResource(R.string.auto_delete_title), autoDel) { on ->
+                if (on) askAuto = true else {
+                    autoDel = false
+                    Hub.prefs.autoDeleteOn = false
+                }
+            }
+            Text(
+                stringResource(R.string.auto_delete_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (autoDel) {
+                Text(stringResource(R.string.auto_delete_keep), style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.fillMaxWidth()) {
+                    listOf(1 to R.string.hours_1, 24 to R.string.hours_24, 168 to R.string.days_7, 720 to R.string.days_30).forEach { (h, label) ->
+                        TextButton(onClick = { autoHours = h; Hub.prefs.autoDeleteHours = h }) {
+                            Text(
+                                stringResource(label),
+                                color = if (autoHours == h) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                val preset = autoHours == 1 || autoHours == 24 || autoHours == 168 || autoHours == 720
+                OutlinedTextField(
+                    value = if (preset) "" else autoHours.toString(),
+                    onValueChange = { v ->
+                        v.filter { it.isDigit() }.toIntOrNull()?.let { if (it > 0) { autoHours = it; Hub.prefs.autoDeleteHours = it } }
+                    },
+                    label = { Text(stringResource(R.string.auto_delete_custom)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
@@ -178,6 +232,39 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
             )
         }
     }
+
+    if (askAuto) {
+        AutoDeleteDialog(
+            hours = autoHours,
+            onConfirm = {
+                autoDel = true
+                Hub.prefs.autoDeleteOn = true
+                askAuto = false
+            },
+            onCancel = {
+                askAuto = false
+                autoDel = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun AutoDeleteDialog(hours: Int, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val keep = when (hours) {
+        1 -> stringResource(R.string.hours_1)
+        24 -> stringResource(R.string.hours_24)
+        168 -> stringResource(R.string.days_7)
+        720 -> stringResource(R.string.days_30)
+        else -> "$hours"
+    }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.auto_delete_title)) },
+        text = { Text(stringResource(R.string.auto_delete_confirm, keep)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.turn_on)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel_label)) } }
+    )
 }
 
 @Composable

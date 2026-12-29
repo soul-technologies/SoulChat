@@ -70,4 +70,22 @@
     <string name="backup_done">النسخة اتحفظت</string>
     <string name="backup_restored">تم الاسترجاع: %1$d رسالة</string>
     <string name="backup_failed">مش قادر يقرا الملف ده</string>
+    <string name="privacy_title">الخصوصية</string>
+    <string name="screenshots_all">منع لقطات الشاشة في كل المحادثات</string>
+    <string name="screenshots_note">ده بيمنع التصوير جوه التطبيق بس، مش تصوير الشاشة بتليفون تاني. وكل محادثة ليها اختيار لوحدها من جوه المحادثة.</string>
+    <string name="screenshots_this_chat">لقطات الشاشة في المحادثة دي</string>
+    <string name="shots_follow">زي الإعدادات</string>
+    <string name="shots_block">امنع دايمًا</string>
+    <string name="shots_allow">اسمح دايمًا</string>
+    <string name="auto_delete_title">مسح الرسائل القديمة</string>
+    <string name="auto_delete_note">مقفول لحد ما تشغّله إنت وتختار المدة. مش بيتمسح غير اللي أقدم من المدة اللي تختارها.</string>
+    <string name="auto_delete_keep">امسح الأقدم من</string>
+    <string name="auto_delete_custom">مدة تانية بالساعات</string>
+    <string name="auto_delete_confirm">هيتمسح كل اللي أقدم من %1$s، من غير ما أسألك تاني. تقدر توقّفها في أي وقت.</string>
+    <string name="hours_1">ساعة</string>
+    <string name="hours_24">24 ساعة</string>
+    <string name="days_7">7 أيام</string>
+    <string name="days_30">30 يوم</string>
+    <string name="turn_on">شغّلها</string>
+    <string name="cancel_label">إلغاء</string>
 </resources>

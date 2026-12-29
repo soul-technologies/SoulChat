@@ -202,6 +202,17 @@ object Hub {
         return relay?.sendEnvelope(peer, env) ?: false
     }
 
+    /** Runs only when he has turned automatic deletion on and chosen a period. Returns how many went. */
+    fun runAutoDelete(): Int {
+        val p = prefs
+        if (!p.autoDeleteOn) return 0
+        val hours = p.autoDeleteHours.coerceAtLeast(1)
+        val cut = System.currentTimeMillis() - hours * 3_600_000L
+        val n = db.deleteOlderThan(cut)
+        if (n > 0) bump()
+        return n
+    }
+
     fun publishKeys() {
         val r = relay ?: return
         runCatching { r.publishKeys(Signal.bundle()) }

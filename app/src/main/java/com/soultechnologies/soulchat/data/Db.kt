@@ -103,6 +103,16 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 1) {
         writableDatabase.execSQL("UPDATE messages SET deleted = 1, body = '', media = NULL WHERE mid = ?", arrayOf(mid))
     }
 
+    /** Physically removes messages older than the cut-off, and their media files. Returns how many went. */
+    fun deleteOlderThan(before: Long): Int {
+        val victims = query("ts < ?", arrayOf(before.toString()))
+        for (m in victims) {
+            m.media?.let { meta -> runCatching { java.io.File(meta.path).delete() } }
+            deleteLocal(m.mid)
+        }
+        return victims.size
+    }
+
     fun deleteLocal(mid: String) {
         writableDatabase.delete("messages", "mid = ?", arrayOf(mid))
     }
