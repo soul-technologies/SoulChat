@@ -213,6 +213,17 @@ object Hub {
         return n
     }
 
+    /** One reaction per message per side; sending the same emoji again takes it back. */
+    fun sendReaction(peer: String, mid: String, emoji: String) {
+        val current = db.reaction(mid)
+        val next = if (current != null && current.second && current.first == emoji) "" else emoji
+        db.setReaction(mid, true, next)
+        bump()
+        io.execute { sendEnvelope(peer, JSONObject().put("k", "react").put("mid", mid).put("e", next)) }
+    }
+
+    fun reaction(mid: String): Pair<String, Boolean>? = db.reaction(mid)
+
     fun publishKeys() {
         val r = relay ?: return
         runCatching { r.publishKeys(Signal.bundle()) }
@@ -441,6 +452,13 @@ object Hub {
                 val arr = payload.optJSONArray("ids") ?: return
                 for (i in 0 until arr.length()) db.setState(arr.getString(i), Message.READ)
                 bump()
+            }
+            "react" -> {
+                val mid = payload.optString("mid")
+                if (mid.isNotEmpty() && db.message(mid) != null) {
+                    db.setReaction(mid, false, payload.optString("e"))
+                    bump()
+                }
             }
             "typing" -> {
                 if (!prefs.typingOn) return

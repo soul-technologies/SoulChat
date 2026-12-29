@@ -307,9 +307,25 @@ private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onDelet
                             )
                         }
                     }
+                    val react = Hub.reaction(m.mid)
+                    if (react != null && react.first.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text(
+                                react.first + if (react.second) "" else " \u00b7",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                Row(Modifier.padding(horizontal = 8.dp)) {
+                    listOf("\u2764\ufe0f", "\ud83d\udc4d", "\ud83d\ude02", "\ud83d\ude2e", "\ud83d\ude22", "\ud83d\ude4f").forEach { e ->
+                        TextButton(onClick = { menu = false; Hub.sendReaction(peer, m.mid, e) }) {
+                            Text(e, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
                 DropdownMenuItem(text = { Text(stringResource(R.string.reply)) }, onClick = { menu = false; onReply(m) })
                 if (m.kind == "text" && !m.deleted) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = {

@@ -8,7 +8,7 @@ import com.soultechnologies.soulchat.core.LocalCipher
 import org.json.JSONObject
 
 /** Local store. Message text and media metadata are sealed with the phone's keystore key before they land here. */
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 1) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT)")
@@ -18,9 +18,15 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 1) {
                 "reply TEXT, deleted INTEGER NOT NULL DEFAULT 0)"
         )
         db.execSQL("CREATE INDEX idx_messages_peer ON messages(peer, ts)")
+        db.execSQL(REACTIONS)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL(REACTIONS)
+    }
+
+    /** One reaction per side per message: his, and the other person's. */
+    private val REACTIONS = "CREATE TABLE IF NOT EXISTS reactions(mid TEXT NOT NULL, mine INTEGER NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY(mid, mine))"
 
     // ---- contacts ----
     fun upsertContact(id: String, name: String, x: String?) {
@@ -111,6 +117,20 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 1) {
             deleteLocal(m.mid)
         }
         return victims.size
+    }
+
+    fun setReaction(mid: String, mine: Boolean, emoji: String) {
+        if (emoji.isEmpty()) writableDatabase.delete("reactions", "mid = ? AND mine = ?", arrayOf(mid, if (mine) "1" else "0"))
+        else writableDatabase.execSQL(
+            "INSERT OR REPLACE INTO reactions(mid, mine, emoji) VALUES(?,?,?)",
+            arrayOf(mid, if (mine) 1 else 0, emoji)
+        )
+    }
+
+    /** The reaction on one message: the emoji and who left it (true = his own). */
+    fun reaction(mid: String): Pair<String, Boolean>? {
+        val c = readableDatabase.rawQuery("SELECT emoji, mine FROM reactions WHERE mid = ?", arrayOf(mid))
+        c.use { if (!it.moveToFirst()) return null; return it.getString(0) to (it.getInt(1) == 1) }
     }
 
     fun deleteLocal(mid: String) {
