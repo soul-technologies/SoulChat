@@ -361,6 +361,15 @@ object Hub {
         }
     }
 
+    fun forwardMany(mids: List<String>, to: List<String>) {
+        for (mid in mids) forward(mid, to)
+    }
+
+    fun deleteLocalMany(mids: List<String>) {
+        for (mid in mids) deleteLocal(mid)
+        bump()
+    }
+
     /** Text search across every message this phone holds. Bodies are sealed on disk, so this decrypts them in memory. */
     fun search(query: String): List<Triple<String, String, Long>> {
         val q = query.trim()

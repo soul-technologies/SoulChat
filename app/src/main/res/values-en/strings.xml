@@ -117,4 +117,7 @@
     <string name="group_remove">Remove member</string>
     <string name="group_nobody">Nobody available</string>
     <string name="forward">Forward</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="select">Select</string>
+    <string name="bulk_delete_confirm">%1$d messages will be deleted from your phone. Are you sure?</string>
 </resources>

@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.AlertDialog
@@ -86,6 +88,9 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var groupPick by remember { mutableStateOf(0) }   // 1 = add, 2 = remove
     var forwardMid by remember { mutableStateOf<String?>(null) }
     var forwardTo by remember { mutableStateOf(setOf<String>()) }
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    var askBulkDelete by remember { mutableStateOf(false) }
     var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
     var pinned by remember(peer) { mutableStateOf(Hub.pinned(peer)) }
     var archived by remember(peer) { mutableStateOf(Hub.archived(peer)) }
@@ -126,6 +131,7 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 },
                 title = {
                     Column {
+                        if (selecting) Text(stringResource(R.string.selected_count, picked.size), fontWeight = FontWeight.SemiBold) else
                         Text(Hub.contactName(peer), fontWeight = FontWeight.SemiBold)
                         Text(
                             when {
@@ -139,7 +145,15 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { shotMenu = true }) {
+                    if (selecting) {
+                        IconButton(onClick = {
+                            forwardMid = "__multi__"
+                            forwardTo = emptySet()
+                        }) { Icon(Icons.Default.Share, contentDescription = null) }
+                        IconButton(onClick = { askBulkDelete = true }) { Icon(Icons.Default.Delete, contentDescription = null) }
+                        IconButton(onClick = { selecting = false; picked = emptySet() }) { Icon(Icons.Default.Close, contentDescription = null) }
+                    }
+                    if (!selecting) IconButton(onClick = { shotMenu = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = null)
                     }
                     DropdownMenu(expanded = shotMenu, onDismissRequest = { shotMenu = false }) {
@@ -290,6 +304,10 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 Bubble(
                     m = m,
                     peer = peer,
+                    selecting = selecting,
+                    picked = picked.contains(m.mid),
+                    onToggle = { picked = if (picked.contains(it.mid)) picked - it.mid else picked + it.mid },
+                    onSelect = { selecting = true; picked = setOf(it.mid) },
                     onReply = { replyTo = it },
                     onForward = { forwardMid = it.mid; forwardTo = emptySet() },
                     onDeleteForAll = { Hub.deleteForBoth(peer, listOf(it.mid)) },
@@ -323,12 +341,32 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 TextButton(
                     enabled = forwardTo.isNotEmpty(),
                     onClick = {
-                        Hub.forward(fwd, forwardTo.toList())
+                        if (fwd == "__multi__") Hub.forwardMany(picked.toList(), forwardTo.toList())
+                        else Hub.forward(fwd, forwardTo.toList())
                         forwardMid = null
+                        selecting = false
+                        picked = emptySet()
                     }
                 ) { Text(stringResource(R.string.send)) }
             },
             dismissButton = { TextButton(onClick = { forwardMid = null }) { Text(stringResource(R.string.cancel_label)) } }
+        )
+    }
+
+    if (askBulkDelete) {
+        AlertDialog(
+            onDismissRequest = { askBulkDelete = false },
+            title = { Text(stringResource(R.string.delete_local)) },
+            text = { Text(stringResource(R.string.bulk_delete_confirm, picked.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    Hub.deleteLocalMany(picked.toList())
+                    askBulkDelete = false
+                    selecting = false
+                    picked = emptySet()
+                }) { Text(stringResource(R.string.delete_local)) }
+            },
+            dismissButton = { TextButton(onClick = { askBulkDelete = false }) { Text(stringResource(R.string.cancel_label)) } }
         )
     }
 
@@ -434,7 +472,7 @@ private fun DisappearingDialog(hours: Int, onPick: (Int) -> Unit, onDismiss: () 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onForward: (Message) -> Unit, onDeleteForAll: (Message) -> Unit, onDeleteLocal: (Message) -> Unit) {
+private fun Bubble(m: Message, peer: String, selecting: Boolean, picked: Boolean, onToggle: (Message) -> Unit, onSelect: (Message) -> Unit, onReply: (Message) -> Unit, onForward: (Message) -> Unit, onDeleteForAll: (Message) -> Unit, onDeleteLocal: (Message) -> Unit) {
     val mine = m.dir == Message.OUT
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -448,9 +486,15 @@ private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onForwa
                 shape = RoundedCornerShape(16.dp),
                 color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.widthIn(max = 300.dp)
-                    .combinedClickable(onClick = {}, onLongClick = { menu = true })
+                    .combinedClickable(
+                        onClick = { if (selecting) onToggle(m) },
+                        onLongClick = { if (selecting) onToggle(m) else menu = true }
+                    )
             ) {
                 Column(Modifier.padding(10.dp)) {
+                    if (selecting) {
+                        Text(if (picked) "✓" else "○", style = MaterialTheme.typography.labelSmall)
+                    }
                     if (!mine && m.sender != null) {
                         Text(
                             Hub.contactName(m.sender),
@@ -533,6 +577,10 @@ private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onForwa
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("soulchat", m.body))
                     })
                 }
+                DropdownMenuItem(text = { Text(stringResource(R.string.select)) }, onClick = {
+                    menu = false
+                    onSelect(m)
+                })
                 DropdownMenuItem(text = { Text(stringResource(R.string.forward)) }, onClick = {
                     menu = false
                     onForward(m)

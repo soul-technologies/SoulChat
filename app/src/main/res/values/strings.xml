@@ -117,4 +117,7 @@
     <string name="group_remove">إزالة عضو</string>
     <string name="group_nobody">مفيش حد متاح</string>
     <string name="forward">تحويل</string>
+    <string name="selected_count">%1$d محدد</string>
+    <string name="select">تحديد</string>
+    <string name="bulk_delete_confirm">هيتمسح %1$d رسالة من عندك. متأكد؟</string>
 </resources>
