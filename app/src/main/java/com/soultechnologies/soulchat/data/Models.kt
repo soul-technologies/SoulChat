@@ -26,7 +26,8 @@ data class Message(
     val ts: Long,
     val state: Int,          // 0 pending, 1 sent, 2 delivered, 3 read
     val reply: String? = null,
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    val expires: Long = 0          // when this message disappears, 0 = never
 ) {
     companion object {
         const val IN = 0

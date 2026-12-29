@@ -88,4 +88,7 @@
     <string name="days_30">30 days</string>
     <string name="turn_on">Turn it on</string>
     <string name="cancel_label">Cancel</string>
+    <string name="gone_title">Disappearing messages</string>
+    <string name="gone_note">Choose how long new messages in this chat last. Messages already sent are not affected, and the other side removes them at the same time.</string>
+    <string name="gone_off">Off</string>
 </resources>

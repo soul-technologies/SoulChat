@@ -213,6 +213,26 @@ object Hub {
         return n
     }
 
+    /** How long messages in this chat last, 0 = they stay. His choice per chat. */
+    fun disappearingHours(peer: String): Int = prefs.disappearingHours(peer)
+
+    fun setDisappearingHours(peer: String, hours: Int) {
+        prefs.setDisappearingHours(peer, hours)
+        bump()
+    }
+
+    /** Messages whose time is up, gone from this phone. Returns how many went. */
+    fun sweepExpired(): Int {
+        val n = db.deleteExpired(System.currentTimeMillis())
+        if (n > 0) bump()
+        return n
+    }
+
+    private fun expiryFor(peer: String, ts: Long): Long {
+        val h = prefs.disappearingHours(peer)
+        return if (h <= 0) 0 else ts + h * 3_600_000L
+    }
+
     /** One reaction per message per side; sending the same emoji again takes it back. */
     fun sendReaction(peer: String, mid: String, emoji: String) {
         val current = db.reaction(mid)
@@ -241,7 +261,9 @@ object Hub {
         val body = text.trim()
         if (body.isEmpty()) return
         val mid = Crypto.b64(Crypto.random(12))
-        val m = Message(mid, peer, Message.OUT, "text", body, null, System.currentTimeMillis(), Message.PENDING, reply)
+        val now = System.currentTimeMillis()
+        val exp = expiryFor(peer, now)
+        val m = Message(mid, peer, Message.OUT, "text", body, null, now, Message.PENDING, reply, false, exp)
         db.insert(m)
         bump()
         io.execute {
@@ -250,6 +272,7 @@ object Hub {
                 put("mid", mid)
                 put("b", body)
                 if (reply != null) put("r", reply)
+                if (exp > 0) put("x", exp)
             })
             db.setState(mid, if (ok) Message.SENT else Message.PENDING)
             bump()
@@ -277,7 +300,9 @@ object Hub {
         val path = mediaPath(mid)
         runCatching { path.writeBytes(LocalCipher.encrypt(bytes)) }
         val meta = MediaMeta(path.absolutePath, mime, dur, bytes.size.toLong())
-        db.insert(Message(mid, peer, Message.OUT, kind, "", meta, System.currentTimeMillis(), Message.PENDING, null))
+        val nowMs = System.currentTimeMillis()
+        val exp = expiryFor(peer, nowMs)
+        db.insert(Message(mid, peer, Message.OUT, kind, "", meta, nowMs, Message.PENDING, null, false, exp))
         bump()
 
         val total = (bytes.size + CHUNK - 1) / CHUNK
@@ -288,7 +313,8 @@ object Hub {
             put("mime", mime)
             put("dur", dur)
             put("n", total)
-            put("ts", System.currentTimeMillis())
+            put("ts", nowMs)
+            if (exp > 0) put("x", exp)
         })
         var ok = okMeta
         for (i in 0 until total) {
@@ -394,7 +420,8 @@ object Hub {
                         Message(
                             mid, fromId, Message.IN, "text", payload.optString("b"), null,
                             payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED,
-                            payload.optString("r").takeIf { it.isNotEmpty() }
+                            payload.optString("r").takeIf { it.isNotEmpty() }, false,
+                            payload.optLong("x", 0)
                         )
                     )
                     bump()
@@ -410,7 +437,8 @@ object Hub {
                         Message(
                             mid, fromId, Message.IN, payload.optString("kind"), "",
                             MediaMeta("", payload.optString("mime"), payload.optInt("dur"), 0),
-                            payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED, null
+                            payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED, null, false,
+                            payload.optLong("x", 0)
                         )
                     )
                     bump()
@@ -435,7 +463,8 @@ object Hub {
                     db.insert(
                         Message(
                             mid, fromId, Message.IN, existing?.kind ?: "image", "",
-                            meta, existing?.ts ?: System.currentTimeMillis(), Message.DELIVERED, null
+                            meta, existing?.ts ?: System.currentTimeMillis(), Message.DELIVERED, null, false,
+                            existing?.expires ?: payload.optLong("x", 0)
                         )
                     )
                     bump()

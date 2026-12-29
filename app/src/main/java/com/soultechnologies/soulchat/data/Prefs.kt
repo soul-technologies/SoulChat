@@ -71,6 +71,13 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("autoDelHours", 720)
         set(v) = sp.edit().putInt("autoDelHours", v).apply()
 
+    /** Per chat: messages disappear after this many hours. 0 = off, which is where every chat starts. */
+    fun disappearingHours(peer: String): Int = sp.getInt("gone:$peer", 0)
+
+    fun setDisappearingHours(peer: String, hours: Int) {
+        sp.edit().apply { if (hours <= 0) remove("gone:$peer") else putInt("gone:$peer", hours) }.apply()
+    }
+
     companion object {
         // His own relay, deployed 29 Dec 2026; Settings still shows it and lets him change it.
         const val DEFAULT_RELAY = "wss://soulchat-relay.ganzouri313.workers.dev/ws"

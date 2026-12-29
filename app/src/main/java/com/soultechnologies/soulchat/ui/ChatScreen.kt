@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,6 +78,14 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var recording by remember { mutableStateOf(false) }
     var shotMenu by remember { mutableStateOf(false) }
     var blocked by remember(peer) { mutableStateOf(Hub.prefs.screenshotBlocked(peer)) }
+    var goneHours by remember(peer) { mutableStateOf(Hub.disappearingHours(peer)) }
+    var askGone by remember { mutableStateOf(false) }
+    LaunchedEffect(peer) {
+        while (true) {
+            Hub.sweepExpired()
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
     val activity = ctx as? android.app.Activity
     DisposableEffect(peer, blocked) {
         com.soultechnologies.soulchat.util.ScreenGuard.apply(activity, blocked)
@@ -145,6 +154,10 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                             shotMenu = false
                             Hub.prefs.setScreenshotOverride(peer, false)
                             blocked = Hub.prefs.screenshotBlocked(peer)
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.gone_title)) }, onClick = {
+                            shotMenu = false
+                            askGone = true
                         })
                     }
                 },
@@ -238,6 +251,41 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
             }
         }
     }
+
+    if (askGone) {
+        DisappearingDialog(
+            hours = goneHours,
+            onPick = { h ->
+                goneHours = h
+                Hub.setDisappearingHours(peer, h)
+                askGone = false
+            },
+            onDismiss = { askGone = false }
+        )
+    }
+}
+
+@Composable
+private fun DisappearingDialog(hours: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gone_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.gone_note))
+                Spacer(Modifier.height(8.dp))
+                listOf(0 to R.string.gone_off, 1 to R.string.hours_1, 24 to R.string.hours_24, 168 to R.string.days_7, 720 to R.string.days_30).forEach { (h, label) ->
+                    TextButton(onClick = { onPick(h) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(label),
+                            color = if (hours == h) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_label)) } }
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

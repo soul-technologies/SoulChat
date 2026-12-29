@@ -88,4 +88,7 @@
     <string name="days_30">30 يوم</string>
     <string name="turn_on">شغّلها</string>
     <string name="cancel_label">إلغاء</string>
+    <string name="gone_title">الرسائل المختفية</string>
+    <string name="gone_note">اختار مدة تختفي بعدها الرسائل الجديدة في المحادثة دي. اللي اتبعت قبل كده مش هيتأثر، والطرف التاني بيختفي عنده بنفس المدة.</string>
+    <string name="gone_off">مقفولة</string>
 </resources>

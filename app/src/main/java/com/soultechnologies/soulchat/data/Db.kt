@@ -8,14 +8,14 @@ import com.soultechnologies.soulchat.core.LocalCipher
 import org.json.JSONObject
 
 /** Local store. Message text and media metadata are sealed with the phone's keystore key before they land here. */
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 2) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT)")
         db.execSQL(
             "CREATE TABLE messages(mid TEXT PRIMARY KEY, peer TEXT NOT NULL, dir INTEGER NOT NULL, " +
                 "kind TEXT NOT NULL, body TEXT, media TEXT, ts INTEGER NOT NULL, state INTEGER NOT NULL, " +
-                "reply TEXT, deleted INTEGER NOT NULL DEFAULT 0)"
+                "reply TEXT, deleted INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL DEFAULT 0)"
         )
         db.execSQL("CREATE INDEX idx_messages_peer ON messages(peer, ts)")
         db.execSQL(REACTIONS)
@@ -23,6 +23,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 2) {
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL(REACTIONS)
+        if (oldVersion < 3) db.execSQL("ALTER TABLE messages ADD COLUMN expires INTEGER NOT NULL DEFAULT 0")
     }
 
     /** One reaction per side per message: his, and the other person's. */
@@ -97,6 +98,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 2) {
             put("state", m.state)
             put("reply", m.reply)
             put("deleted", if (m.deleted) 1 else 0)
+            put("expires", m.expires)
         }
         writableDatabase.insertWithOnConflict("messages", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -107,6 +109,16 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 2) {
 
     fun markDeleted(mid: String) {
         writableDatabase.execSQL("UPDATE messages SET deleted = 1, body = '', media = NULL WHERE mid = ?", arrayOf(mid))
+    }
+
+    /** Messages whose disappearing time has come: gone from this phone, media file and all. */
+    fun deleteExpired(now: Long): Int {
+        val victims = query("expires > 0 AND expires <= ?", arrayOf(now.toString()))
+        for (m in victims) {
+            m.media?.let { meta -> runCatching { java.io.File(meta.path).delete() } }
+            deleteLocal(m.mid)
+        }
+        return victims.size
     }
 
     /** Physically removes messages older than the cut-off, and their media files. Returns how many went. */
@@ -148,7 +160,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 2) {
     private fun query(where: String, args: Array<String>): List<Message> {
         val out = ArrayList<Message>()
         readableDatabase.rawQuery(
-            "SELECT mid, peer, dir, kind, body, media, ts, state, reply, deleted FROM messages WHERE $where ORDER BY ts",
+            "SELECT mid, peer, dir, kind, body, media, ts, state, reply, deleted, expires FROM messages WHERE $where ORDER BY ts",
             args
         ).use { c ->
             while (c.moveToNext()) {
@@ -165,7 +177,8 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 2) {
                         ts = c.getLong(6),
                         state = c.getInt(7),
                         reply = c.getString(8),
-                        deleted = c.getInt(9) == 1
+                        deleted = c.getInt(9) == 1,
+                        expires = c.getLong(10)
                     )
                 )
             }
