@@ -84,6 +84,8 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var askGone by remember { mutableStateOf(false) }
     var askMute by remember { mutableStateOf(false) }
     var groupPick by remember { mutableStateOf(0) }   // 1 = add, 2 = remove
+    var forwardMid by remember { mutableStateOf<String?>(null) }
+    var forwardTo by remember { mutableStateOf(setOf<String>()) }
     var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
     var pinned by remember(peer) { mutableStateOf(Hub.pinned(peer)) }
     var archived by remember(peer) { mutableStateOf(Hub.archived(peer)) }
@@ -296,6 +298,39 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
         }
     }
 
+    val fwd = forwardMid
+    if (fwd != null) {
+        val targets = Hub.contacts() + Hub.groups().map { g -> com.soultechnologies.soulchat.data.Contact(g.id, g.name, g.at) }
+        AlertDialog(
+            onDismissRequest = { forwardMid = null },
+            title = { Text(stringResource(R.string.forward)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (targets.isEmpty()) Text(stringResource(R.string.group_nobody))
+                    targets.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            androidx.compose.material3.Checkbox(
+                                checked = forwardTo.contains(c.id),
+                                onCheckedChange = { on -> forwardTo = if (on) forwardTo + c.id else forwardTo - c.id }
+                            )
+                            Text(c.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = forwardTo.isNotEmpty(),
+                    onClick = {
+                        Hub.forward(fwd, forwardTo.toList())
+                        forwardMid = null
+                    }
+                ) { Text(stringResource(R.string.send)) }
+            },
+            dismissButton = { TextButton(onClick = { forwardMid = null }) { Text(stringResource(R.string.cancel_label)) } }
+        )
+    }
+
     if (groupPick != 0) {
         val g = Hub.group(peer)
         val me = Hub.myId()
@@ -497,6 +532,11 @@ private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onDelet
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("soulchat", m.body))
                     })
                 }
+                DropdownMenuItem(text = { Text(stringResource(R.string.forward)) }, onClick = {
+                    menu = false
+                    forwardMid = m.mid
+                    forwardTo = emptySet()
+                })
                 DropdownMenuItem(text = { Text(stringResource(R.string.delete_for_all)) }, onClick = {
                     menu = false; onDeleteForAll(m)
                 })

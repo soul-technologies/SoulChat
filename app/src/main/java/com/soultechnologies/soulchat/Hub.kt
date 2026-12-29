@@ -347,6 +347,20 @@ object Hub {
 
     fun reaction(mid: String): Pair<String, Boolean>? = db.reaction(mid)
 
+    /** Hands a message on to other chats, sealed fresh for each of them. */
+    fun forward(mid: String, to: List<String>) {
+        val m = db.message(mid) ?: return
+        for (target in to) {
+            when (m.kind) {
+                "text" -> sendText(target, m.body, null)
+                else -> {
+                    val bytes = readMedia(m) ?: continue
+                    sendMedia(target, bytes, m.kind, m.media?.mime ?: "application/octet-stream", m.media?.dur ?: 0)
+                }
+            }
+        }
+    }
+
     /** Text search across every message this phone holds. Bodies are sealed on disk, so this decrypts them in memory. */
     fun search(query: String): List<Triple<String, String, Long>> {
         val q = query.trim()

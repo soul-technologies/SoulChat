@@ -116,4 +116,5 @@
     <string name="group_add">إضافة عضو</string>
     <string name="group_remove">إزالة عضو</string>
     <string name="group_nobody">مفيش حد متاح</string>
+    <string name="forward">تحويل</string>
 </resources>
