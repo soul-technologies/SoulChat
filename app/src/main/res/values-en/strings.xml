@@ -124,4 +124,8 @@
     <string name="poll_question">Question</string>
     <string name="poll_option">Option %1$d</string>
     <string name="poll_add_option">Add option</string>
+    <string name="profile_status">Status</string>
+    <string name="profile_photo">Photo</string>
+    <string name="profile_save">Save profile</string>
+    <string name="profile_note">Your status and picture go only to the people you have added in the app.</string>
 </resources>

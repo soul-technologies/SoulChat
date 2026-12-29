@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,6 +57,11 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
     var autoDel by remember { mutableStateOf(Hub.prefs.autoDeleteOn) }
     var autoHours by remember { mutableStateOf(Hub.prefs.autoDeleteHours) }
     var askAuto by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf(Hub.myStatus()) }
+    var avatarB64 by remember { mutableStateOf(Hub.myAvatar()) }
+    val pickAvatar = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) Hub.avatarFromUri(uri)?.let { avatarB64 = it }
+    }
     var busy by remember { mutableStateOf(false) }
 
     val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -112,6 +118,28 @@ fun SettingsScreen(onBack: () -> Unit, onRecovery: () -> Unit) {
             Button(onClick = { Hub.prefs.name = name; Hub.bump(); status = ctx.getString(R.string.save_label) }) {
                 Text(stringResource(R.string.save_label))
             }
+
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = statusText,
+                onValueChange = { statusText = it },
+                label = { Text(stringResource(R.string.profile_status)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Button(onClick = { pickAvatar.launch("image/*") }) { Text(stringResource(R.string.profile_photo)) }
+                Spacer(Modifier.size(8.dp))
+                Button(onClick = { Hub.saveProfile(statusText, avatarB64); status = ctx.getString(R.string.save_label) }) {
+                    Text(stringResource(R.string.profile_save))
+                }
+            }
+            Text(
+                stringResource(R.string.profile_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Spacer(Modifier.height(16.dp))
             HorizontalDivider()

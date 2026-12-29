@@ -8,7 +8,7 @@ import com.soultechnologies.soulchat.core.LocalCipher
 import org.json.JSONObject
 
 /** Local store. Message text and media metadata are sealed with the phone's keystore key before they land here. */
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 4) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT)")
@@ -25,6 +25,10 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 4) {
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL(REACTIONS)
         if (oldVersion < 3) db.execSQL("ALTER TABLE messages ADD COLUMN expires INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE contacts ADD COLUMN status TEXT")
+            db.execSQL("ALTER TABLE contacts ADD COLUMN avatar TEXT")
+        }
         if (oldVersion < 4) {
             db.execSQL(GROUPS)
             db.execSQL("ALTER TABLE messages ADD COLUMN sender TEXT")
@@ -39,6 +43,14 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 4) {
 
     // ---- contacts ----
     fun upsertContact(id: String, name: String, x: String?) {
+        val existing = contact(id)
+        if (existing != null) {
+            writableDatabase.execSQL(
+                "UPDATE contacts SET name = ?" + (if (x != null) ", x = ?" else "") + " WHERE id = ?",
+                if (x != null) arrayOf(name, x, id) else arrayOf(name, id)
+            )
+            return
+        }
         val cv = ContentValues().apply {
             put("id", id)
             put("name", name)
@@ -174,6 +186,24 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 4) {
             }
         }
         return out
+    }
+
+    /** What a contact shares about themselves: a short status and a small picture, both sealed at rest. */
+    fun setProfile(id: String, status: String, avatarB64: String) {
+        writableDatabase.execSQL(
+            "UPDATE contacts SET status = ?, avatar = ? WHERE id = ?",
+            arrayOf(if (status.isEmpty()) null else LocalCipher.encryptString(status),
+                if (avatarB64.isEmpty()) null else LocalCipher.encryptString(avatarB64), id)
+        )
+    }
+
+    fun profile(id: String): Pair<String, String> {
+        readableDatabase.rawQuery("SELECT status, avatar FROM contacts WHERE id = ?", arrayOf(id)).use { c ->
+            if (!c.moveToFirst()) return "" to ""
+            val st = c.getString(0)?.takeIf { it.isNotEmpty() }?.let { LocalCipher.decryptString(it) } ?: ""
+            val av = c.getString(1)?.takeIf { it.isNotEmpty() }?.let { LocalCipher.decryptString(it) } ?: ""
+            return st to av
+        }
     }
 
     fun setReaction(mid: String, mine: Boolean, emoji: String) {

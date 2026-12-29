@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -158,7 +159,7 @@ fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettin
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(visible, key = { it.id }) { c ->
-                        ContactRow(c, online.contains(c.id)) { onOpen(c.id) }
+                        ContactRow(c, online.contains(c.id), rev) { onOpen(c.id) }
                     }
                 }
             }
@@ -167,7 +168,14 @@ fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettin
 }
 
 @Composable
-private fun ContactRow(c: Contact, isOnline: Boolean, onClick: () -> Unit) {
+private fun ContactRow(c: Contact, isOnline: Boolean, rev: Long, onClick: () -> Unit) {
+    val avatar = remember(c.id, rev) { Hub.contactAvatar(c.id) }
+    val avatarBmp = remember(avatar) {
+        runCatching {
+            val bytes = android.util.Base64.decode(avatar, android.util.Base64.DEFAULT)
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -179,11 +187,20 @@ private fun ContactRow(c: Contact, isOnline: Boolean, onClick: () -> Unit) {
             Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                c.name.take(1).uppercase(),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            if (avatarBmp != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = avatarBmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                )
+            } else {
+                Text(
+                    c.name.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
         }
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {

@@ -124,4 +124,8 @@
     <string name="poll_question">السؤال</string>
     <string name="poll_option">اختيار %1$d</string>
     <string name="poll_add_option">اختيار كمان</string>
+    <string name="profile_status">الحالة</string>
+    <string name="profile_photo">صورة</string>
+    <string name="profile_save">حفظ الملف</string>
+    <string name="profile_note">الحالة وصورتك بيتبعتوا لأصحابك اللي عندك في التطبيق بس.</string>
 </resources>

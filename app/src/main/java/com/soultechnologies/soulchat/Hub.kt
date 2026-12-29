@@ -361,6 +361,33 @@ object Hub {
         }
     }
 
+    // ---------- profile: a short status and a small picture, shared with contacts ----------
+
+    fun myStatus(): String = prefs.status
+    fun myAvatar(): String = prefs.avatarB64
+
+    fun saveProfile(status: String, avatarB64: String) {
+        prefs.status = status
+        prefs.avatarB64 = avatarB64
+        bump()
+        broadcastProfile()
+    }
+
+    fun broadcastProfile() {
+        val me = identity ?: return
+        val payload = JSONObject().apply {
+            put("k", "profile")
+            put("n", prefs.name)
+            put("s", prefs.status)
+            put("a", prefs.avatarB64)
+        }
+        io.execute { for (c in db.contacts()) sendEnvelope(c.id, payload) }
+        if (me.id.isEmpty()) return
+    }
+
+    fun contactStatus(id: String): String = db.profile(id).first
+    fun contactAvatar(id: String): String = db.profile(id).second
+
     // ---------- polls ----------
 
     fun sendPoll(peer: String, question: String, options: List<String>) {
@@ -650,6 +677,14 @@ object Hub {
                 }
                 sendReceipts(fromId, listOf(mid), false)
             }
+            "profile" -> {
+                if (db.contact(fromId) != null) {
+                    val nm = payload.optString("n")
+                    if (nm.isNotBlank()) db.upsertContact(fromId, nm, null)
+                    db.setProfile(fromId, payload.optString("s"), payload.optString("a"))
+                    bump()
+                }
+            }
             "poll" -> {
                 val mid = payload.getString("mid")
                 val gid = payload.optString("gid").takeIf { Groups.isGroup(it) && db.group(it) != null }
@@ -811,6 +846,26 @@ object Hub {
         val out = java.io.ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
         out.toByteArray()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** A small square-ish avatar, kept under about 40 KB so it travels in one envelope. */
+    fun avatarFromUri(uri: Uri): String? {
+        return try {
+            val input = app.contentResolver.openInputStream(uri) ?: return null
+            val raw = input.readBytes()
+            input.close()
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
+            var scale = 1
+            while (opts.outWidth / scale > 320 || opts.outHeight / scale > 320) scale *= 2
+            val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = scale })
+                ?: return null
+            val out = java.io.ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 70, out)
+            Crypto.b64Std(out.toByteArray())
         } catch (e: Exception) {
             null
         }

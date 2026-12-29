@@ -96,6 +96,14 @@ class Prefs(ctx: Context) {
     fun archived(peer: String): Boolean = sp.getBoolean("arch:$peer", false)
     fun setArchived(peer: String, v: Boolean) { sp.edit().putBoolean("arch:$peer", v).apply() }
 
+    var status: String
+        get() = sp.getString("status", "") ?: ""
+        set(v) = sp.edit().putString("status", v).apply()
+
+    var avatarB64: String
+        get() = sp.getString("avatar", "") ?: ""
+        set(v) = sp.edit().putString("avatar", v).apply()
+
     companion object {
         // His own relay, deployed 29 Dec 2026; Settings still shows it and lets him change it.
         const val DEFAULT_RELAY = "wss://soulchat-relay.ganzouri313.workers.dev/ws"
