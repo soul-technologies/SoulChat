@@ -34,7 +34,18 @@ jobs:
             echo "${{ secrets.SOULCHAT_KEYSTORE_B64 }}" | base64 -d > keystore.jks
           fi
           chmod +x gradlew
-          ./gradlew --no-daemon assembleNormalRelease assembleOwnerRelease
+          set -o pipefail
+          ./gradlew --no-daemon assembleNormalRelease assembleOwnerRelease 2>&1 | tee gradle-build.log
+      - name: Publish build log
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/blog && cp gradle-build.log /tmp/blog/ 2>/dev/null || true
+          cd /tmp/blog && git init -q && git config user.email ci@local && git config user.name ci
+          git checkout -q -b build-logs
+          git add -A && git commit -qm "build ${GITHUB_RUN_ID}" || true
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-logs
       - uses: actions/upload-artifact@v4
         with:
           name: soulchat-apks
