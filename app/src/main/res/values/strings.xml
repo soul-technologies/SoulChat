@@ -134,4 +134,6 @@
     <string name="schedule_3h">بعد 3 ساعات</string>
     <string name="schedule_1d">بعد يوم</string>
     <string name="schedule_1w">بعد أسبوع</string>
+    <string name="share_contact">مشاركة صاحب</string>
+    <string name="contact_card">كارت صاحب</string>
 </resources>

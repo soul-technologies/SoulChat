@@ -366,6 +366,42 @@ object Hub {
         }
     }
 
+    // ---------- contact cards ----------
+
+    /** Sends someone's card: name, id and their key, so the other side can add them without a QR. */
+    fun sendContactCard(peer: String, contactId: String) {
+        val c = db.contact(contactId) ?: return
+        val x = db.contactX(contactId) ?: ""
+        val mid = Crypto.b64(Crypto.random(12))
+        val body = JSONObject().apply {
+            put("n", c.name); put("id", contactId); put("x", x)
+        }.toString()
+        val now = System.currentTimeMillis()
+        db.insert(Message(mid, peer, Message.OUT, "contact", body, null, now, Message.PENDING, null, false, expiryFor(peer, now)))
+        bump()
+        io.execute {
+            val payload = JSONObject().apply {
+                put("k", "contact"); put("mid", mid); put("n", c.name); put("id", contactId); put("x", x)
+                if (Groups.isGroup(peer)) put("gid", peer)
+            }
+            val ok = if (Groups.isGroup(peer)) sendToGroup(peer, payload) else sendEnvelope(peer, payload)
+            db.setState(mid, if (ok) Message.SENT else Message.PENDING)
+            bump()
+        }
+    }
+
+    /** Takes a card he was sent and adds that person. */
+    fun addFromCard(body: String): Boolean {
+        val o = runCatching { JSONObject(body) }.getOrNull() ?: return false
+        val id = o.optString("id")
+        if (!Identity.isValidId(id) || id == myId()) return false
+        val x = o.optString("x")
+        db.upsertContact(id, o.optString("n").ifBlank { id.take(8) }, x.ifBlank { null })
+        if (x.isNotEmpty()) runCatching { peerX[id] = Crypto.unb64(x) }
+        bump()
+        return true
+    }
+
     // ---------- scheduled messages ----------
 
     /** He picks the moment; the message waits on this phone until then. */
@@ -700,6 +736,28 @@ object Hub {
                     )
                     bump()
                     notifyIncoming(chat, payload.optString("b"))
+                }
+                sendReceipts(fromId, listOf(mid), false)
+            }
+            "contact" -> {
+                val mid = payload.getString("mid")
+                val gid = payload.optString("gid").takeIf { Groups.isGroup(it) && db.group(it) != null }
+                val chat = gid ?: fromId
+                if (db.message(mid) == null) {
+                    val body = JSONObject().apply {
+                        put("n", payload.optString("n"))
+                        put("id", payload.optString("id"))
+                        put("x", payload.optString("x"))
+                    }.toString()
+                    db.insert(
+                        Message(
+                            mid, chat, Message.IN, "contact", body, null,
+                            payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED, null, false,
+                            payload.optLong("x", 0), if (gid != null) fromId else null
+                        )
+                    )
+                    bump()
+                    notifyIncoming(chat, payload.optString("n"))
                 }
                 sendReceipts(fromId, listOf(mid), false)
             }

@@ -93,6 +93,7 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var askBulkDelete by remember { mutableStateOf(false) }
     var askPoll by remember { mutableStateOf(false) }
     var askWhen by remember { mutableStateOf(false) }
+    var askContact by remember { mutableStateOf(false) }
     var pollQ by remember { mutableStateOf("") }
     var pollOpts by remember { mutableStateOf(listOf("", "")) }
     var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
@@ -271,6 +272,9 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                     IconButton(onClick = { if (text.isNotBlank()) askWhen = true }) {
                         Text("🕒", style = MaterialTheme.typography.titleLarge)
                     }
+                    IconButton(onClick = { askContact = true }) {
+                        Text("👤", style = MaterialTheme.typography.titleLarge)
+                    }
                     IconButton(onClick = {
                         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO)
                             == PackageManager.PERMISSION_GRANTED
@@ -360,6 +364,26 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.send)) }
             },
             dismissButton = { TextButton(onClick = { forwardMid = null }) { Text(stringResource(R.string.cancel_label)) } }
+        )
+    }
+
+    if (askContact) {
+        val people = Hub.contacts().filter { it.id != peer }
+        AlertDialog(
+            onDismissRequest = { askContact = false },
+            title = { Text(stringResource(R.string.share_contact)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (people.isEmpty()) Text(stringResource(R.string.group_nobody))
+                    people.forEach { c ->
+                        TextButton(onClick = {
+                            Hub.sendContactCard(peer, c.id)
+                            askContact = false
+                        }, modifier = Modifier.fillMaxWidth()) { Text(c.name) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { askContact = false }) { Text(stringResource(R.string.cancel_label)) } }
         )
     }
 
@@ -596,6 +620,18 @@ private fun Bubble(m: Message, peer: String, selecting: Boolean, picked: Boolean
                                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).size(220.dp)
                                 )
                             } else Text(stringResource(R.string.photo))
+                        }
+                        "contact" -> {
+                            val card = remember(m.body) { runCatching { org.json.JSONObject(m.body) }.getOrNull() }
+                            Column {
+                                Text(stringResource(R.string.contact_card), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(card?.optString("n") ?: "", style = MaterialTheme.typography.bodyLarge)
+                                if (!mine) {
+                                    TextButton(onClick = { card?.let { Hub.addFromCard(it.toString()) } }) {
+                                        Text(stringResource(R.string.add_label))
+                                    }
+                                }
+                            }
                         }
                         "poll" -> {
                             val body = remember(m.body) { runCatching { org.json.JSONObject(m.body) }.getOrNull() }
