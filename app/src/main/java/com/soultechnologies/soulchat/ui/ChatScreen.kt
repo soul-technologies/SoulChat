@@ -291,6 +291,7 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                     m = m,
                     peer = peer,
                     onReply = { replyTo = it },
+                    onForward = { forwardMid = it.mid; forwardTo = emptySet() },
                     onDeleteForAll = { Hub.deleteForBoth(peer, listOf(it.mid)) },
                     onDeleteLocal = { Hub.deleteLocal(it.mid) }
                 )
@@ -433,7 +434,7 @@ private fun DisappearingDialog(hours: Int, onPick: (Int) -> Unit, onDismiss: () 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onDeleteForAll: (Message) -> Unit, onDeleteLocal: (Message) -> Unit) {
+private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onForward: (Message) -> Unit, onDeleteForAll: (Message) -> Unit, onDeleteLocal: (Message) -> Unit) {
     val mine = m.dir == Message.OUT
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -534,8 +535,7 @@ private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onDelet
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.forward)) }, onClick = {
                     menu = false
-                    forwardMid = m.mid
-                    forwardTo = emptySet()
+                    onForward(m)
                 })
                 DropdownMenuItem(text = { Text(stringResource(R.string.delete_for_all)) }, onClick = {
                     menu = false; onDeleteForAll(m)
