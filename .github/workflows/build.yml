@@ -69,7 +69,11 @@ jobs:
           RC=0
           adb version || true
           echo "no" | sdkmanager --install "system-images;android-29;default;x86_64" "platform-tools" "emulator" > ci/sdk.log 2>&1 || { echo "sdkmanager failed"; tail -40 ci/sdk.log; exit 1; }
-          echo "no" | avdmanager create avd -n ci29 -k "system-images;android-29;default;x86_64" -d pixel_2 --force > ci/avd.log 2>&1 || { echo "avdmanager failed"; cat ci/avd.log; exit 1; }
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "no" | avdmanager create avd -n ci29 -k "system-images;android-29;default;x86_64" -d pixel_2 -p "$ANDROID_AVD_HOME/ci29.avd" --force > ci/avd.log 2>&1 || { echo "avdmanager failed"; cat ci/avd.log; exit 1; }
+          avdmanager list avd || true
           emulator -accel-check || true
           nohup emulator -avd ci29 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none -no-metrics > ci/emulator.log 2>&1 &
           EMU=$!
@@ -94,7 +98,7 @@ jobs:
           tail -40 ci/build.log || true
           if [ "$RC" = "0" ]; then
             ls -l app/build/outputs/apk/normal/debug/ || true
-            adb install -r -t app/build/outputs/apk/normal/debug/app-normal-x86_64-debug.apk > ci/install.log 2>&1 || echo "APP INSTALL FAILED"
+            adb install -r -t app/build/outputs/apk/normal/debug/app-normal-x86_64-debug.apk > ci/install.log 2>&1 || adb install -r -t --no-streaming app/build/outputs/apk/normal/debug/app-normal-x86_64-debug.apk >> ci/install.log 2>&1 || echo "APP INSTALL FAILED"
             cat ci/install.log || true
             adb shell pm list packages | grep -i soulchat || echo "soulchat not listed"
             ./gradlew --no-daemon connectedNormalDebugAndroidTest --info > ci/test.log 2>&1 || RC=$?
