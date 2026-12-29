@@ -48,10 +48,21 @@ fun OnboardingScreen(onDone: () -> Unit) {
     var confirmPick by remember { mutableStateOf(0) }
     var confirmChoice by remember { mutableStateOf("") }
 
+    // if the words are not in memory (app closed mid-onboarding), start over instead of showing an empty step
+    androidx.compose.runtime.LaunchedEffect(step) {
+        if (step in 1..3 && words.isEmpty()) step = 0
+    }
+
+    // A Surface, not a plain Box: only Surface sets the content colour, and without it every
+    // plain Text fell back to black on the dark background.
+    androidx.compose.material3.Surface(
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.fillMaxSize()
+    ) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .padding(24.dp)
     ) {
         when (step) {
@@ -212,4 +223,5 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
         }
     }
+}
 }

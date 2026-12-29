@@ -68,22 +68,28 @@ object Hub {
         prefs = Prefs(app)
         db = Db(app)
         Bip39.load(app)
-        identity = prefs.identity()
-        // first launch makes an EC and a Kyber-1024 key pair; that must not run on the drawing thread
-        if (identity != null && !signalStarted) {
-            signalStarted = true
-            io.execute {
-                runCatching { Signal.init(app) }
-                publishKeys()
-                flushPending()
-            }
-        }
+        identity = runCatching { prefs.identity() }.getOrNull()
+        startSignal()
         identity?.let {
             db.allContactsX().forEach { (id, x) -> runCatching { peerX[id] = Crypto.unb64(x) } }
         }
     }
 
     val hasAccount: Boolean get() = identity != null
+
+    /**
+     * First launch makes an EC and a Kyber-1024 key pair, which is far too slow for the drawing
+     * thread. Runs once, and again after an account is created in this process.
+     */
+    private fun startSignal() {
+        if (identity == null || signalStarted) return
+        signalStarted = true
+        io.execute {
+            runCatching { Signal.init(app) }
+            runCatching { publishKeys() }
+            runCatching { flushPending() }
+        }
+    }
 
     // ---------- account ----------
 
@@ -92,6 +98,7 @@ object Hub {
         identity = Identity(words)
         prefs.saveIdentity(identity!!)
         prefs.name = name
+        startSignal()
         bump()
         return words
     }
@@ -101,6 +108,7 @@ object Hub {
         identity = Identity(words)
         prefs.saveIdentity(identity!!)
         if (name.isNotEmpty()) prefs.name = name
+        startSignal()
         bump()
         return true
     }

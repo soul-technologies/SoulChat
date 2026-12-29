@@ -8,14 +8,14 @@ import com.soultechnologies.soulchat.core.LocalCipher
 import org.json.JSONObject
 
 /** Local store. Message text and media metadata are sealed with the phone's keystore key before they land here. */
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 6) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 7) {
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT)")
+        db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT, status TEXT, avatar TEXT)")
         db.execSQL(
             "CREATE TABLE messages(mid TEXT PRIMARY KEY, peer TEXT NOT NULL, dir INTEGER NOT NULL, " +
                 "kind TEXT NOT NULL, body TEXT, media TEXT, ts INTEGER NOT NULL, state INTEGER NOT NULL, " +
-                "reply TEXT, deleted INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL DEFAULT 0)"
+                "reply TEXT, deleted INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL DEFAULT 0, sender TEXT)"
         )
         db.execSQL("CREATE INDEX idx_messages_peer ON messages(peer, ts)")
         db.execSQL(REACTIONS)
@@ -24,6 +24,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 6) {
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        runCatching { ensureColumns(db) }
         if (oldVersion < 2) db.execSQL(REACTIONS)
         if (oldVersion < 3) db.execSQL("ALTER TABLE messages ADD COLUMN expires INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 6) db.execSQL(SCHEDULED)
@@ -35,6 +36,26 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 6) {
             db.execSQL(GROUPS)
             db.execSQL("ALTER TABLE messages ADD COLUMN sender TEXT")
         }
+    }
+
+    /**
+     * A database made by an earlier build is missing columns that later code writes to
+     * (messages.sender, contacts.status/avatar). Adding them here keeps every install working
+     * without a version bump, and makes a write fail loudly only if the repair itself failed.
+     */
+    private fun ensureColumns(db: SQLiteDatabase) {
+        val messages = HashSet<String>()
+        db.rawQuery("PRAGMA table_info(messages)", null).use { c -> while (c.moveToNext()) messages.add(c.getString(1)) }
+        if (!messages.contains("sender")) db.execSQL("ALTER TABLE messages ADD COLUMN sender TEXT")
+        val contacts = HashSet<String>()
+        db.rawQuery("PRAGMA table_info(contacts)", null).use { c -> while (c.moveToNext()) contacts.add(c.getString(1)) }
+        if (!contacts.contains("status")) db.execSQL("ALTER TABLE contacts ADD COLUMN status TEXT")
+        if (!contacts.contains("avatar")) db.execSQL("ALTER TABLE contacts ADD COLUMN avatar TEXT")
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        runCatching { ensureColumns(db) }
     }
 
     /** One reaction per side per message: his, and the other person's. */
