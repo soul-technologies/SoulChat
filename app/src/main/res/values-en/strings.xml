@@ -120,4 +120,8 @@
     <string name="selected_count">%1$d selected</string>
     <string name="select">Select</string>
     <string name="bulk_delete_confirm">%1$d messages will be deleted from your phone. Are you sure?</string>
+    <string name="poll_new">New poll</string>
+    <string name="poll_question">Question</string>
+    <string name="poll_option">Option %1$d</string>
+    <string name="poll_add_option">Add option</string>
 </resources>

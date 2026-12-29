@@ -91,6 +91,9 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var selecting by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<String>()) }
     var askBulkDelete by remember { mutableStateOf(false) }
+    var askPoll by remember { mutableStateOf(false) }
+    var pollQ by remember { mutableStateOf("") }
+    var pollOpts by remember { mutableStateOf(listOf("", "")) }
     var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
     var pinned by remember(peer) { mutableStateOf(Hub.pinned(peer)) }
     var archived by remember(peer) { mutableStateOf(Hub.archived(peer)) }
@@ -261,6 +264,9 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                     IconButton(onClick = { pickPhoto.launch("image/*") }) {
                         Text("🖼", style = MaterialTheme.typography.titleLarge)
                     }
+                    IconButton(onClick = { askPoll = true; pollQ = ""; pollOpts = listOf("", "") }) {
+                        Text("📊", style = MaterialTheme.typography.titleLarge)
+                    }
                     IconButton(onClick = {
                         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO)
                             == PackageManager.PERMISSION_GRANTED
@@ -350,6 +356,45 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.send)) }
             },
             dismissButton = { TextButton(onClick = { forwardMid = null }) { Text(stringResource(R.string.cancel_label)) } }
+        )
+    }
+
+    if (askPoll) {
+        AlertDialog(
+            onDismissRequest = { askPoll = false },
+            title = { Text(stringResource(R.string.poll_new)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = pollQ,
+                        onValueChange = { pollQ = it },
+                        label = { Text(stringResource(R.string.poll_question)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    pollOpts.forEachIndexed { i, o ->
+                        OutlinedTextField(
+                            value = o,
+                            onValueChange = { v -> pollOpts = pollOpts.toMutableList().also { it[i] = v } },
+                            label = { Text(stringResource(R.string.poll_option, i + 1)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (pollOpts.size < 6) {
+                        TextButton(onClick = { pollOpts = pollOpts + "" }) { Text(stringResource(R.string.poll_add_option)) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pollQ.isNotBlank() && pollOpts.count { it.isNotBlank() } >= 2,
+                    onClick = {
+                        Hub.sendPoll(peer, pollQ, pollOpts)
+                        askPoll = false
+                    }
+                ) { Text(stringResource(R.string.send)) }
+            },
+            dismissButton = { TextButton(onClick = { askPoll = false }) { Text(stringResource(R.string.cancel_label)) } }
         )
     }
 
@@ -520,6 +565,23 @@ private fun Bubble(m: Message, peer: String, selecting: Boolean, picked: Boolean
                                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).size(220.dp)
                                 )
                             } else Text(stringResource(R.string.photo))
+                        }
+                        "poll" -> {
+                            val body = remember(m.body) { runCatching { org.json.JSONObject(m.body) }.getOrNull() }
+                            if (body != null) {
+                                val opts = body.optJSONArray("o") ?: org.json.JSONArray()
+                                val votes = body.optJSONObject("v") ?: org.json.JSONObject()
+                                Text(body.optString("q"), style = MaterialTheme.typography.bodyLarge)
+                                for (i in 0 until opts.length()) {
+                                    val label = opts.getString(i)
+                                    val voters = votes.optJSONArray(i.toString())
+                                    val n = voters?.length() ?: 0
+                                    val mineVote = voters != null && (0 until n).any { voters.getString(it) == Hub.myId() }
+                                    TextButton(onClick = { Hub.vote(m.mid, i) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("$label  ($n)" + if (mineVote) " ✓" else "")
+                                    }
+                                }
+                            }
                         }
                         "voice" -> Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = {

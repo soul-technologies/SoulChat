@@ -120,4 +120,8 @@
     <string name="selected_count">%1$d محدد</string>
     <string name="select">تحديد</string>
     <string name="bulk_delete_confirm">هيتمسح %1$d رسالة من عندك. متأكد؟</string>
+    <string name="poll_new">استطلاع جديد</string>
+    <string name="poll_question">السؤال</string>
+    <string name="poll_option">اختيار %1$d</string>
+    <string name="poll_add_option">اختيار كمان</string>
 </resources>

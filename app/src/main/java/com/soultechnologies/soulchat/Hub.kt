@@ -361,6 +361,78 @@ object Hub {
         }
     }
 
+    // ---------- polls ----------
+
+    fun sendPoll(peer: String, question: String, options: List<String>) {
+        val q = question.trim()
+        val opts = options.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (q.isEmpty() || opts.size < 2) return
+        val mid = Crypto.b64(Crypto.random(12))
+        val body = JSONObject().apply {
+            put("q", q)
+            put("o", org.json.JSONArray(opts))
+            put("v", JSONObject())
+        }.toString()
+        val now = System.currentTimeMillis()
+        db.insert(Message(mid, peer, Message.OUT, "poll", body, null, now, Message.PENDING, null, false, expiryFor(peer, now)))
+        bump()
+        io.execute {
+            val payload = JSONObject().apply {
+                put("k", "poll")
+                put("mid", mid)
+                put("q", q)
+                put("o", org.json.JSONArray(opts))
+                if (Groups.isGroup(peer)) put("gid", peer)
+            }
+            val ok = if (Groups.isGroup(peer)) sendToGroup(peer, payload) else sendEnvelope(peer, payload)
+            db.setState(mid, if (ok) Message.SENT else Message.PENDING)
+            bump()
+        }
+    }
+
+    /** One vote each, changeable: voting again moves his mark. */
+    fun vote(mid: String, option: Int) {
+        val m = db.message(mid) ?: return
+        val body = runCatching { JSONObject(m.body) }.getOrNull() ?: return
+        val votes = body.optJSONObject("v") ?: JSONObject().also { body.put("v", it) }
+        val me = myId()
+        val keys = votes.keys().asSequence().toList()
+        for (k in keys) {
+            val arr = votes.optJSONArray(k) ?: continue
+            val kept = (0 until arr.length()).map { arr.getString(it) }.filter { it != me }
+            votes.put(k, org.json.JSONArray(kept))
+        }
+        val key = option.toString()
+        val arr = votes.optJSONArray(key) ?: org.json.JSONArray().also { votes.put(key, it) }
+        votes.put(key, org.json.JSONArray((0 until arr.length()).map { arr.getString(it) } + me))
+        db.insert(m.copy(body = body.toString()))
+        bump()
+        io.execute {
+            val payload = JSONObject().apply {
+                put("k", "vote")
+                put("mid", mid)
+                put("opt", option)
+                if (Groups.isGroup(m.peer)) put("gid", m.peer)
+            }
+            if (Groups.isGroup(m.peer)) sendToGroup(m.peer, payload) else sendEnvelope(m.peer, payload)
+        }
+    }
+
+    private fun applyVote(mid: String, voter: String, option: Int) {
+        val m = db.message(mid) ?: return
+        val body = runCatching { JSONObject(m.body) }.getOrNull() ?: return
+        val votes = body.optJSONObject("v") ?: JSONObject().also { body.put("v", it) }
+        for (k in votes.keys().asSequence().toList()) {
+            val arr = votes.optJSONArray(k) ?: continue
+            votes.put(k, org.json.JSONArray((0 until arr.length()).map { arr.getString(it) }.filter { it != voter }))
+        }
+        val key = option.toString()
+        val arr = votes.optJSONArray(key) ?: org.json.JSONArray().also { votes.put(key, it) }
+        votes.put(key, org.json.JSONArray((0 until arr.length()).map { arr.getString(it) } + voter))
+        db.insert(m.copy(body = body.toString()))
+        bump()
+    }
+
     fun forwardMany(mids: List<String>, to: List<String>) {
         for (mid in mids) forward(mid, to)
     }
@@ -578,6 +650,30 @@ object Hub {
                 }
                 sendReceipts(fromId, listOf(mid), false)
             }
+            "poll" -> {
+                val mid = payload.getString("mid")
+                val gid = payload.optString("gid").takeIf { Groups.isGroup(it) && db.group(it) != null }
+                val chat = gid ?: fromId
+                if (db.message(mid) == null) {
+                    val opts = payload.optJSONArray("o") ?: org.json.JSONArray()
+                    val body = JSONObject().apply {
+                        put("q", payload.optString("q"))
+                        put("o", opts)
+                        put("v", JSONObject())
+                    }.toString()
+                    db.insert(
+                        Message(
+                            mid, chat, Message.IN, "poll", body, null,
+                            payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED, null, false,
+                            payload.optLong("x", 0), if (gid != null) fromId else null
+                        )
+                    )
+                    bump()
+                    notifyIncoming(chat, payload.optString("q"))
+                }
+                sendReceipts(fromId, listOf(mid), false)
+            }
+            "vote" -> applyVote(payload.optString("mid"), fromId, payload.optInt("opt", -1))
             "grpjoin" -> {
                 val gid = payload.optString("gid")
                 val who = payload.optString("me")
