@@ -92,6 +92,7 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
     var picked by remember { mutableStateOf(setOf<String>()) }
     var askBulkDelete by remember { mutableStateOf(false) }
     var askPoll by remember { mutableStateOf(false) }
+    var askWhen by remember { mutableStateOf(false) }
     var pollQ by remember { mutableStateOf("") }
     var pollOpts by remember { mutableStateOf(listOf("", "")) }
     var muted by remember(peer) { mutableStateOf(Hub.isMuted(peer)) }
@@ -267,6 +268,9 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                     IconButton(onClick = { askPoll = true; pollQ = ""; pollOpts = listOf("", "") }) {
                         Text("📊", style = MaterialTheme.typography.titleLarge)
                     }
+                    IconButton(onClick = { if (text.isNotBlank()) askWhen = true }) {
+                        Text("🕒", style = MaterialTheme.typography.titleLarge)
+                    }
                     IconButton(onClick = {
                         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO)
                             == PackageManager.PERMISSION_GRANTED
@@ -356,6 +360,33 @@ fun ChatScreen(peer: String, rev: Long, onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.send)) }
             },
             dismissButton = { TextButton(onClick = { forwardMid = null }) { Text(stringResource(R.string.cancel_label)) } }
+        )
+    }
+
+    if (askWhen) {
+        val hour = 3_600_000L
+        val now = System.currentTimeMillis()
+        AlertDialog(
+            onDismissRequest = { askWhen = false },
+            title = { Text(stringResource(R.string.schedule_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.schedule_note))
+                    listOf(
+                        1 * hour to R.string.schedule_1h,
+                        3 * hour to R.string.schedule_3h,
+                        24 * hour to R.string.schedule_1d,
+                        7 * 24 * hour to R.string.schedule_1w
+                    ).forEach { (delay, label) ->
+                        TextButton(onClick = {
+                            Hub.scheduleText(peer, text, now + delay)
+                            text = ""
+                            askWhen = false
+                        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { askWhen = false }) { Text(stringResource(R.string.cancel_label)) } }
         )
     }
 

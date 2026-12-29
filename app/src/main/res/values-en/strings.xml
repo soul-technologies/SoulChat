@@ -128,4 +128,10 @@
     <string name="profile_photo">Photo</string>
     <string name="profile_save">Save profile</string>
     <string name="profile_note">Your status and picture go only to the people you have added in the app.</string>
+    <string name="schedule_title">Send later</string>
+    <string name="schedule_note">The message waits on your phone and goes at the time you pick. If the phone is off, it goes the next time the app runs.</string>
+    <string name="schedule_1h">In an hour</string>
+    <string name="schedule_3h">In 3 hours</string>
+    <string name="schedule_1d">In a day</string>
+    <string name="schedule_1w">In a week</string>
 </resources>

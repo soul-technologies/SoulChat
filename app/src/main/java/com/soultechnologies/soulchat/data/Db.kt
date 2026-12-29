@@ -8,7 +8,7 @@ import com.soultechnologies.soulchat.core.LocalCipher
 import org.json.JSONObject
 
 /** Local store. Message text and media metadata are sealed with the phone's keystore key before they land here. */
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 5) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 6) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT)")
@@ -20,11 +20,13 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 5) {
         db.execSQL("CREATE INDEX idx_messages_peer ON messages(peer, ts)")
         db.execSQL(REACTIONS)
         db.execSQL(GROUPS)
+        db.execSQL(SCHEDULED)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL(REACTIONS)
         if (oldVersion < 3) db.execSQL("ALTER TABLE messages ADD COLUMN expires INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 6) db.execSQL(SCHEDULED)
         if (oldVersion < 5) {
             db.execSQL("ALTER TABLE contacts ADD COLUMN status TEXT")
             db.execSQL("ALTER TABLE contacts ADD COLUMN avatar TEXT")
@@ -38,6 +40,9 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 5) {
     /** One reaction per side per message: his, and the other person's. */
     /** Groups: id, name, the admin who signed the last record, the members, and the ledger head. */
     private val GROUPS = "CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, admin TEXT NOT NULL, members TEXT NOT NULL, head TEXT NOT NULL, record TEXT NOT NULL, at INTEGER NOT NULL)"
+
+    /** Messages he asked to send later. They wait on this phone until their moment. */
+    private val SCHEDULED = "CREATE TABLE IF NOT EXISTS scheduled(mid TEXT PRIMARY KEY, peer TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)"
 
     private val REACTIONS = "CREATE TABLE IF NOT EXISTS reactions(mid TEXT NOT NULL, mine INTEGER NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY(mid, mine))"
 
@@ -204,6 +209,32 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 5) {
             val av = c.getString(1)?.takeIf { it.isNotEmpty() }?.let { LocalCipher.decryptString(it) } ?: ""
             return st to av
         }
+    }
+
+    fun addScheduled(mid: String, peer: String, body: String, at: Long) {
+        writableDatabase.execSQL(
+            "INSERT OR REPLACE INTO scheduled(mid, peer, body, at) VALUES(?,?,?,?)",
+            arrayOf(mid, peer, LocalCipher.encryptString(body), at)
+        )
+    }
+
+    fun dueScheduled(now: Long): List<Triple<String, String, String>> {
+        val out = ArrayList<Triple<String, String, String>>()
+        readableDatabase.rawQuery("SELECT mid, peer, body FROM scheduled WHERE at <= ? ORDER BY at", arrayOf(now.toString())).use { c ->
+            while (c.moveToNext()) {
+                val body = c.getString(2)?.let { LocalCipher.decryptString(it) } ?: ""
+                out.add(Triple(c.getString(0), c.getString(1), body))
+            }
+        }
+        return out
+    }
+
+    fun deleteScheduled(mid: String) {
+        writableDatabase.delete("scheduled", "mid = ?", arrayOf(mid))
+    }
+
+    fun scheduled(): Int {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM scheduled", null).use { c -> return if (c.moveToFirst()) c.getInt(0) else 0 }
     }
 
     fun setReaction(mid: String, mine: Boolean, emoji: String) {

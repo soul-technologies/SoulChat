@@ -128,4 +128,10 @@
     <string name="profile_photo">صورة</string>
     <string name="profile_save">حفظ الملف</string>
     <string name="profile_note">الحالة وصورتك بيتبعتوا لأصحابك اللي عندك في التطبيق بس.</string>
+    <string name="schedule_title">إرسال بعدين</string>
+    <string name="schedule_note">الرسالة هتفضل على تليفونك وتتبعت في الوقت اللي تختاره. لو التليفون مقفول، هتتبعت أول ما تفتح التطبيق.</string>
+    <string name="schedule_1h">بعد ساعة</string>
+    <string name="schedule_3h">بعد 3 ساعات</string>
+    <string name="schedule_1d">بعد يوم</string>
+    <string name="schedule_1w">بعد أسبوع</string>
 </resources>

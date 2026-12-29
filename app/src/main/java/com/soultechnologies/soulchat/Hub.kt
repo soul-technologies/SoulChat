@@ -50,6 +50,7 @@ object Hub {
     val foreground = AtomicBoolean(false)
 
     private val io = Executors.newSingleThreadExecutor()
+    private var ticker: java.util.concurrent.ScheduledExecutorService? = null
     private var relay: RelayClient? = null
     private val peerX = HashMap<String, ByteArray>()
     private val waiting = HashMap<String, MutableList<JSONObject>>()
@@ -59,6 +60,10 @@ object Hub {
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
+        if (ticker == null) {
+            ticker = java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
+            ticker?.scheduleWithFixedDelay({ runCatching { runScheduled() } }, 30, 30, java.util.concurrent.TimeUnit.SECONDS)
+        }
         prefs = Prefs(app)
         db = Db(app)
         Bip39.load(app)
@@ -359,6 +364,27 @@ object Hub {
                 }
             }
         }
+    }
+
+    // ---------- scheduled messages ----------
+
+    /** He picks the moment; the message waits on this phone until then. */
+    fun scheduleText(peer: String, text: String, at: Long) {
+        val body = text.trim()
+        if (body.isEmpty() || at <= System.currentTimeMillis()) return
+        db.addScheduled(Crypto.b64(Crypto.random(12)), peer, body, at)
+        bump()
+    }
+
+    /** Sends whatever is due. Called on a short tick while the app is running. */
+    fun runScheduled(): Int {
+        val due = db.dueScheduled(System.currentTimeMillis())
+        for ((mid, peer, body) in due) {
+            db.deleteScheduled(mid)
+            sendText(peer, body)
+        }
+        if (due.isNotEmpty()) bump()
+        return due.size
     }
 
     // ---------- profile: a short status and a small picture, shared with contacts ----------
