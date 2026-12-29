@@ -8,7 +8,7 @@ import com.soultechnologies.soulchat.core.LocalCipher
 import org.json.JSONObject
 
 /** Local store. Message text and media metadata are sealed with the phone's keystore key before they land here. */
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 3) {
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE contacts(id TEXT PRIMARY KEY, name TEXT NOT NULL, added_at INTEGER NOT NULL, x TEXT)")
@@ -19,14 +19,22 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 3) {
         )
         db.execSQL("CREATE INDEX idx_messages_peer ON messages(peer, ts)")
         db.execSQL(REACTIONS)
+        db.execSQL(GROUPS)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL(REACTIONS)
         if (oldVersion < 3) db.execSQL("ALTER TABLE messages ADD COLUMN expires INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 4) {
+            db.execSQL(GROUPS)
+            db.execSQL("ALTER TABLE messages ADD COLUMN sender TEXT")
+        }
     }
 
     /** One reaction per side per message: his, and the other person's. */
+    /** Groups: id, name, the admin who signed the last record, the members, and the ledger head. */
+    private val GROUPS = "CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, admin TEXT NOT NULL, members TEXT NOT NULL, head TEXT NOT NULL, record TEXT NOT NULL, at INTEGER NOT NULL)"
+
     private val REACTIONS = "CREATE TABLE IF NOT EXISTS reactions(mid TEXT NOT NULL, mine INTEGER NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY(mid, mine))"
 
     // ---- contacts ----
@@ -99,6 +107,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 3) {
             put("reply", m.reply)
             put("deleted", if (m.deleted) 1 else 0)
             put("expires", m.expires)
+            put("sender", m.sender)
         }
         writableDatabase.insertWithOnConflict("messages", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -131,6 +140,42 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 3) {
         return victims.size
     }
 
+    fun upsertGroup(g: Group) {
+        val cv = ContentValues().apply {
+            put("id", g.id); put("name", g.name); put("admin", g.admin)
+            put("members", g.members.joinToString(",")); put("head", g.head)
+            put("record", g.record); put("at", g.at)
+        }
+        writableDatabase.insertWithOnConflict("groups", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun group(id: String): Group? {
+        readableDatabase.rawQuery("SELECT id, name, admin, members, head, record, at FROM groups WHERE id = ?", arrayOf(id)).use { c ->
+            if (!c.moveToFirst()) return null
+            return Group(
+                c.getString(0), c.getString(1), c.getString(2),
+                c.getString(3).split(",").filter { it.isNotEmpty() },
+                c.getString(4), c.getString(5), c.getLong(6)
+            )
+        }
+    }
+
+    fun groups(): List<Group> {
+        val out = ArrayList<Group>()
+        readableDatabase.rawQuery("SELECT id, name, admin, members, head, record, at FROM groups ORDER BY at", null).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    Group(
+                        c.getString(0), c.getString(1), c.getString(2),
+                        c.getString(3).split(",").filter { it.isNotEmpty() },
+                        c.getString(4), c.getString(5), c.getLong(6)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
     fun setReaction(mid: String, mine: Boolean, emoji: String) {
         if (emoji.isEmpty()) writableDatabase.delete("reactions", "mid = ? AND mine = ?", arrayOf(mid, if (mine) "1" else "0"))
         else writableDatabase.execSQL(
@@ -160,7 +205,7 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 3) {
     private fun query(where: String, args: Array<String>): List<Message> {
         val out = ArrayList<Message>()
         readableDatabase.rawQuery(
-            "SELECT mid, peer, dir, kind, body, media, ts, state, reply, deleted, expires FROM messages WHERE $where ORDER BY ts",
+            "SELECT mid, peer, dir, kind, body, media, ts, state, reply, deleted, expires, sender FROM messages WHERE $where ORDER BY ts",
             args
         ).use { c ->
             while (c.moveToNext()) {
@@ -178,7 +223,8 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "soulchat.db", null, 3) {
                         state = c.getInt(7),
                         reply = c.getString(8),
                         deleted = c.getInt(9) == 1,
-                        expires = c.getLong(10)
+                        expires = c.getLong(10),
+                        sender = c.getString(11)
                     )
                 )
             }

@@ -108,4 +108,8 @@
     <string name="search_none">Nothing found</string>
     <string name="show_archived">Archived (%1$d)</string>
     <string name="hide_archived">Hide archived</string>
+    <string name="new_group">New group</string>
+    <string name="group_name">Group name</string>
+    <string name="group_members">Who is in it</string>
+    <string name="create_label">Create</string>
 </resources>

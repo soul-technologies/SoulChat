@@ -10,9 +10,11 @@ import com.soultechnologies.soulchat.core.Identity
 import com.soultechnologies.soulchat.core.LocalCipher
 import com.soultechnologies.soulchat.data.Contact
 import com.soultechnologies.soulchat.data.Db
+import com.soultechnologies.soulchat.data.Group
 import com.soultechnologies.soulchat.data.MediaMeta
 import com.soultechnologies.soulchat.data.Message
 import com.soultechnologies.soulchat.data.Prefs
+import com.soultechnologies.soulchat.net.Groups
 import com.soultechnologies.soulchat.net.Signal
 import com.soultechnologies.soulchat.net.Notify
 import com.soultechnologies.soulchat.net.RelayClient
@@ -213,6 +215,37 @@ object Hub {
         return n
     }
 
+    // ---------- groups ----------
+
+    fun groups(): List<Group> = db.groups()
+
+    fun group(id: String): Group? = db.group(id)
+
+    /** Makes the group, signs the first ledger record, and hands every member their own copy of it. */
+    fun createGroup(name: String, memberIds: List<String>): String? {
+        val me = identity ?: return null
+        val gid = Groups.newId()
+        val members = (listOf(me.id) + memberIds).distinct()
+        val label = name.trim().ifBlank { "مجموعة" }
+        val record = Groups.record(gid, me, label, members, "")
+        db.upsertGroup(Group(gid, label, me.id, members, Groups.hash(record), record.toString(), System.currentTimeMillis()))
+        val payload = JSONObject(record.toString()).put("k", "grp")
+        io.execute { for (m in members) if (m != me.id) sendEnvelope(m, payload) }
+        bump()
+        return gid
+    }
+
+    private fun sendToGroup(gid: String, payload: JSONObject): Boolean {
+        val g = db.group(gid) ?: return false
+        var ok = true
+        for (m in g.members) {
+            if (m == myId()) continue
+            if (db.contact(m) == null) continue
+            if (!sendEnvelope(m, payload)) ok = false
+        }
+        return ok
+    }
+
     /** How long messages in this chat last, 0 = they stay. His choice per chat. */
     fun disappearingHours(peer: String): Int = prefs.disappearingHours(peer)
 
@@ -286,13 +319,15 @@ object Hub {
         db.insert(m)
         bump()
         io.execute {
-            val ok = sendEnvelope(peer, JSONObject().apply {
+            val payload = JSONObject().apply {
                 put("k", "text")
                 put("mid", mid)
                 put("b", body)
                 if (reply != null) put("r", reply)
                 if (exp > 0) put("x", exp)
-            })
+                if (Groups.isGroup(peer)) put("gid", peer)
+            }
+            val ok = if (Groups.isGroup(peer)) sendToGroup(peer, payload) else sendEnvelope(peer, payload)
             db.setState(mid, if (ok) Message.SENT else Message.PENDING)
             bump()
         }
@@ -434,19 +469,36 @@ object Hub {
         when (payload.optString("k")) {
             "text" -> {
                 val mid = payload.getString("mid")
+                val gid = payload.optString("gid").takeIf { Groups.isGroup(it) && db.group(it) != null }
+                val chat = gid ?: fromId
                 if (db.message(mid) == null) {
                     db.insert(
                         Message(
-                            mid, fromId, Message.IN, "text", payload.optString("b"), null,
+                            mid, chat, Message.IN, "text", payload.optString("b"), null,
                             payload.optLong("ts", System.currentTimeMillis()), Message.DELIVERED,
                             payload.optString("r").takeIf { it.isNotEmpty() }, false,
-                            payload.optLong("x", 0)
+                            payload.optLong("x", 0), if (gid != null) fromId else null
                         )
                     )
                     bump()
-                    notifyIncoming(fromId, payload.optString("b"))
+                    notifyIncoming(chat, payload.optString("b"))
                 }
                 sendReceipts(fromId, listOf(mid), false)
+            }
+            "grp" -> {
+                if (Groups.verify(payload)) {
+                    val rec = payload.getJSONObject("rec")
+                    val members = Groups.members(rec)
+                    if (members.contains(myId())) {
+                        db.upsertGroup(
+                            Group(
+                                rec.getString("gid"), rec.getString("name"), rec.getString("by"),
+                                members, Groups.hash(payload), payload.toString(), rec.getLong("at")
+                            )
+                        )
+                        bump()
+                    }
+                }
             }
             "media" -> {
                 incoming[payload.getString("mid")] = HashMap()
@@ -569,7 +621,8 @@ object Hub {
 
     fun messages(peer: String): List<Message> = db.messages(peer)
 
-    fun contactName(id: String): String = db.contact(id)?.name ?: id.take(8)
+    fun contactName(id: String): String =
+        if (Groups.isGroup(id)) (db.group(id)?.name ?: "مجموعة") else (db.contact(id)?.name ?: id.take(8))
 
     fun bump() {
         rev.value = rev.value + 1

@@ -9,6 +9,16 @@ data class Contact(
     val lastKind: String = "text"
 )
 
+data class Group(
+    val id: String,
+    val name: String,
+    val admin: String,
+    val members: List<String>,
+    val head: String,
+    val record: String,
+    val at: Long
+)
+
 data class MediaMeta(
     val path: String,
     val mime: String,
@@ -27,7 +37,8 @@ data class Message(
     val state: Int,          // 0 pending, 1 sent, 2 delivered, 3 read
     val reply: String? = null,
     val deleted: Boolean = false,
-    val expires: Long = 0          // when this message disappears, 0 = never
+    val expires: Long = 0,         // when this message disappears, 0 = never
+    val sender: String? = null     // who sent it, inside a group; null for a one-to-one chat
 ) {
     companion object {
         const val IN = 0

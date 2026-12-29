@@ -51,7 +51,17 @@ import com.soultechnologies.soulchat.net.RelayClient
 @Composable
 fun ChatsScreen(rev: Long, onOpen: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
     val contacts = remember(rev) {
-        Hub.contacts().sortedWith(
+        val people = Hub.contacts()
+        val groupRows = Hub.groups().map { g ->
+            val last = Hub.messages(g.id).lastOrNull()
+            Contact(
+                g.id, g.name, g.at,
+                lastText = last?.body ?: "",
+                lastTs = last?.ts ?: g.at,
+                lastKind = last?.kind ?: "text"
+            )
+        }
+        (groupRows + people).sortedWith(
             compareByDescending<Contact> { Hub.pinned(it.id) }.thenByDescending { it.lastTs }
         )
     }

@@ -367,6 +367,13 @@ private fun Bubble(m: Message, peer: String, onReply: (Message) -> Unit, onDelet
                     .combinedClickable(onClick = {}, onLongClick = { menu = true })
             ) {
                 Column(Modifier.padding(10.dp)) {
+                    if (!mine && m.sender != null) {
+                        Text(
+                            Hub.contactName(m.sender),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     if (m.deleted) {
                         Text(
                             stringResource(R.string.deleted_message),

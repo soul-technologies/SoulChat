@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +58,9 @@ fun AddContactScreen(prefill: String?, onBack: () -> Unit, onAdded: (String) -> 
     val invite = remember { Hub.inviteLink() }
     var code by remember { mutableStateOf(prefill ?: "") }
     var error by remember { mutableStateOf(false) }
+    var askGroup by remember { mutableStateOf(false) }
+    var groupName by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf(setOf<String>()) }
 
     val qr: Bitmap? = remember(invite) {
         runCatching {
@@ -120,6 +128,10 @@ fun AddContactScreen(prefill: String?, onBack: () -> Unit, onAdded: (String) -> 
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { askGroup = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.new_group))
+            }
+            Spacer(Modifier.height(12.dp))
             Button(onClick = {
                 if (Hub.addContactFromLink(code)) {
                     Hub.parseInvite(code)?.let { onAdded(it.first) }
@@ -134,5 +146,47 @@ fun AddContactScreen(prefill: String?, onBack: () -> Unit, onAdded: (String) -> 
                 )
             }
         }
+    }
+
+    if (askGroup) {
+        AlertDialog(
+            onDismissRequest = { askGroup = false },
+            title = { Text(stringResource(R.string.new_group)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = groupName,
+                        onValueChange = { groupName = it },
+                        label = { Text(stringResource(R.string.group_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.group_members), style = MaterialTheme.typography.labelLarge)
+                    Hub.contacts().forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(
+                                checked = picked.contains(c.id),
+                                onCheckedChange = { on ->
+                                    picked = if (on) picked + c.id else picked - c.id
+                                }
+                            )
+                            Text(c.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = picked.isNotEmpty(),
+                    onClick = {
+                        val gid = Hub.createGroup(groupName, picked.toList())
+                        askGroup = false
+                        if (gid != null) onAdded(gid)
+                    }
+                ) { Text(stringResource(R.string.create_label)) }
+            },
+            dismissButton = { TextButton(onClick = { askGroup = false }) { Text(stringResource(R.string.cancel_label)) } }
+        )
     }
 }

@@ -108,4 +108,8 @@
     <string name="search_none">مفيش نتايج</string>
     <string name="show_archived">المؤرشفة (%1$d)</string>
     <string name="hide_archived">إخفاء المؤرشفة</string>
+    <string name="new_group">مجموعة جديدة</string>
+    <string name="group_name">اسم المجموعة</string>
+    <string name="group_members">مين معاك</string>
+    <string name="create_label">إنشاء</string>
 </resources>
