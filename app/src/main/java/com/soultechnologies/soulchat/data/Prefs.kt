@@ -40,7 +40,7 @@ class Prefs(ctx: Context) {
     fun wipe() = sp.edit().clear().apply()
 
     companion object {
-        // Placeholder until the relay is deployed; Settings shows it and can change it.
-        const val DEFAULT_RELAY = "wss://soulchat-relay.workers.dev/ws"
+        // His own relay, deployed 29 Dec 2026; Settings still shows it and lets him change it.
+        const val DEFAULT_RELAY = "wss://soulchat-relay.ganzouri313.workers.dev/ws"
     }
 }
